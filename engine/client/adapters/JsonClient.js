@@ -58,88 +58,11 @@ export class JsonClient {
   get timelineTransferCommandIds(){return this.timelineManager.timelineTransferCommandIds;}
   get transferredItemIds(){return this.timelineManager.transferredItemIds;}
 
-  receive(raw) {
-    let message;
-    try { message = typeof raw === 'string' ? JSON.parse(raw) : structuredClone(raw); }
-    catch (error) { this.emit({ type: 'protocol.invalid', reason: 'json', error }); return; }
-    if (!message || typeof message !== 'object' || Array.isArray(message)) {
-      this.emit({ type: 'protocol.invalid', reason: 'message-object' }); return;
-    }
-    if (message.type === 'event') {
-      const required = message.protocol === 'vsr' && Number.isSafeInteger(message.protocolVersion) && message.protocolVersion > 0 &&
-        typeof message.engineId === 'string' && message.engineId.length > 0 &&
-        Number.isSafeInteger(message.protocolEpoch) && message.protocolEpoch >= 0 &&
-        typeof message.eventId === 'string' && message.eventId.length > 0 &&
-        Number.isSafeInteger(message.sequence) && message.sequence > 0 &&
-        Number.isSafeInteger(message.stateRevision) && message.stateRevision >= 0 &&
-        typeof message.event === 'string' && message.event.length > 0 &&
-        message.payload && typeof message.payload === 'object' && !Array.isArray(message.payload);
-      if (!required) { this.emit({ type: 'protocol.invalid', reason: 'event-envelope', message }); return; }
-      const engineChanged = !!(message.engineId && this.snapshot?.engineId && message.engineId !== this.snapshot.engineId);
-      const epochChanged = this.protocolEpoch !== null && message.protocolEpoch !== this.protocolEpoch;
-      if (engineChanged || epochChanged) {
-        if (engineChanged) this.resetTimelineForEngineChange();
-        this.eventCursor = null;
-        this.protocolEpoch = message.protocolEpoch;
-        this.emit({ type: 'synchronization.generationChanged', engineId: message.engineId, protocolEpoch: message.protocolEpoch, reason: engineChanged ? 'engine' : 'epoch' });
-      }
-      const sequence = message.sequence;
-      if (!engineChanged && !epochChanged && this.eventCursor !== null && sequence <= this.eventCursor) {
-        this.emit({ type: 'event.duplicate', eventId: message.eventId, sequence }); return;
-      }
-      const gap = !engineChanged && !epochChanged && this.eventCursor !== null && sequence > this.eventCursor + 1;
-      const snapshotEvent = message.event === 'state.snapshot' && message.payload.snapshot && this.validateSnapshotEnvelope(message.payload.snapshot) && message.payload.snapshot.protocolEpoch === message.protocolEpoch && message.payload.snapshot.protocolVersion === message.protocolVersion;
-      if (gap) {
-        this.emit({ type: 'synchronization.gap', expected: this.eventCursor + 1, received: sequence });
-        if (snapshotEvent) {
-          const accepted = this.setSnapshot(message.payload.snapshot, message.payload.reason || 'state.changed');
-          if (accepted) {
-            this.eventCursor = Math.max(sequence, Number.isSafeInteger(message.payload.snapshot.eventSequence) ? message.payload.snapshot.eventSequence : sequence);
-            this.processTimelineSnapshot(message.payload.snapshot);
-            this.emit({ type: 'synchronization.recovered', source: 'event.snapshot', eventSequence: sequence });
-            this.emit({ type: 'event', event: message });
-          }
-        } else {
-          this.resynchronize('event-gap').catch(error => this.emit({ type: 'synchronization.error', error }));
-        }
-        return;
-      }
-      if ((engineChanged || epochChanged) && !snapshotEvent) {
-        this.resynchronize(engineChanged ? 'engine-changed' : 'protocol-epoch-changed').catch(error => this.emit({ type: 'synchronization.error', error }));
-        return;
-      }
-      if (snapshotEvent) {
-        const accepted = this.setSnapshot(message.payload.snapshot, message.payload.reason || 'state.changed');
-        if (!accepted) { this.emit({ type: 'synchronization.snapshotRejected', eventSequence: sequence }); return; }
-        this.processTimelineSnapshot(message.payload.snapshot);
-      }
-      this.eventCursor = snapshotEvent ? Math.max(sequence, message.payload.snapshot.eventSequence) : sequence;
-      this.protocolEpoch = message.protocolEpoch;
-      this.processProtocolTimelineEvent(message);
-      if (message.event === 'sprite.motion.lifecycle') {
-        try { validateSpriteMotionLifecycle(message.payload); this.emit({ type: 'sprite.motion.lifecycle', lifecycle: structuredClone(message.payload), eventId: message.eventId, sequence }); }
-        catch (error) { this.emit({ type: 'sprite.motion.lifecycle.invalid', payload: structuredClone(message.payload), error, eventId: message.eventId, sequence }); }
-      }
-      if (['presentation.sprite.simulation','presentation.sprite.simulation.v3','presentation.sprite.trajectory.v3','presentation.sprite.trajectory.v2'].includes(message.event)) {
-        try { const normalized = normalizeSpriteProtocol(message.payload); validateSpriteProtocol(normalized); this.emit({ type: 'sprite.protocol', sprite: structuredClone(normalized), eventId: message.eventId, sequence }); }
-        catch (error) { this.emit({ type: 'sprite.protocol.invalid', payload: structuredClone(message.payload), error, eventId: message.eventId, sequence }); }
-      }
-      if (message.event === 'presentation.sprite.trajectory.cancelled' && typeof message.payload.spriteId === 'string' && typeof message.payload.motionId === 'string') {
-        this.emit({ type: 'sprite.trajectory.cancelled', cancellation: structuredClone(message.payload), eventId: message.eventId, sequence });
-      }
-      this.emit({ type: 'event', event: message });
-    } else if (message.type === 'snapshot') {
-      if (!this.validateSnapshotEnvelope(message)) { this.emit({ type: 'protocol.invalid', reason: 'snapshot-envelope', message }); return; }
-      if (this.snapshot?.engineId && this.snapshot.engineId !== message.engineId) this.resetTimelineForEngineChange();
-      const accepted = this.setSnapshot(message, 'snapshot');
-      if (accepted) this.processTimelineSnapshot(message);
-    } else if (message.type === 'transport.error') {
-      const error = new Error(message.message || 'JSON transport failed.');
-      if (message.code) error.code = message.code;
-      if (message.outcome) error.outcome = message.outcome;
-      this.emit({ type: 'transport.error', error });
-    }
-  }
+  receive(raw) { return this.protocolProcessor.receive(raw); }
+
+  get eventCursor(){return this.protocolProcessor.eventCursor;} set eventCursor(v){this.protocolProcessor.eventCursor=v;}
+  get protocolEpoch(){return this.protocolProcessor.protocolEpoch;} set protocolEpoch(v){this.protocolProcessor.protocolEpoch=v;}
+
 
   validateSnapshotEnvelope(snapshot) {
     return !!snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) &&
