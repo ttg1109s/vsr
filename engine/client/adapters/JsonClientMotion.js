@@ -66,3 +66,10 @@ export function getSpriteTrajectoryAck(trajectory, spriteId, presentedThroughTim
   if(!Number.isFinite(presentedThroughTime)||presentedThroughTime<trajectory.endTime)throw new TypeError('Cannot ACK before terminal presentation time.');
   return {spriteId,motionId:trajectory.motionId,trajectoryId:trajectory.trajectoryId,status:'completed',lastSegmentId,presentedThroughTime,presentedSegmentIds:[...presentedSegmentIds]};
 }
+
+/** Host-side playback helper for canonical authoritative motion LUTs. */
+export function createSpriteMotionLUTPlayer(payload){validateMotionLUTProtocol(payload);return new ClientMotionLUTPlayer(payload);}
+export function sampleSpriteMotionLUT(payload,time){return createSpriteMotionLUTPlayer(payload).seek(time);}
+export function validateSpriteMotionLifecycle(payload){validateMotionLifecycleProtocol(payload);return true;}
+export function createSpriteMotionLifecyclePlayer(payload){validateMotionLifecycleProtocol(payload);if(payload.status!=='terminal'||!payload.canonicalMotionLUT)throw new TypeError('Motion lifecycle has no terminal canonical LUT yet.');return new ClientMotionLUTPlayer(payload.canonicalMotionLUT);}
+export function sampleSpriteMotionLifecycle(payload,time){return createSpriteMotionLifecyclePlayer(payload).seek(time);}
