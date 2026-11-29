@@ -42,6 +42,12 @@ export class HttpJsonTransport {
     try { source?.close(); } catch {}
   }
 
+  notifyListeners(message) {
+    for (const subscriber of [...this.listeners]) {
+      try { subscriber(message); } catch {}
+    }
+  }
+
   classifyError(error, outcome, code) {
     if (!(error instanceof Error)) error = new Error(String(error));
     error.outcome = outcome;
@@ -95,9 +101,9 @@ export class HttpJsonTransport {
         if (generation !== this.connectionGeneration || source !== this.eventSource) return;
         try {
           const message = JSON.parse(event.data);
-          for (const subscriber of this.listeners) subscriber(JSON.stringify(message));
+          this.notifyListeners(JSON.stringify(message));
         } catch (error) {
-          for (const subscriber of this.listeners) subscriber(JSON.stringify({ type: 'transport.error', code: 'SSE_MESSAGE_INVALID', message: error.message, outcome: 'unknown' }));
+          this.notifyListeners(JSON.stringify({ type: 'transport.error', code: 'SSE_MESSAGE_INVALID', message: error.message, outcome: 'unknown' }));
         }
       };
       source.onerror = () => {
