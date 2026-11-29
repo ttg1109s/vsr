@@ -725,6 +725,12 @@ export class JsonClient {
     }
     const accepted = this.setSnapshot(snapshot, 'snapshot.refresh');
     if (!accepted) {
+      const current = this.getSnapshot();
+      const alreadyRecovered = current?.engineId === snapshot.engineId &&
+        current?.protocolEpoch === snapshot.protocolEpoch &&
+        current.stateRevision >= snapshot.stateRevision &&
+        (this.eventCursor === null || this.eventCursor >= snapshot.eventSequence);
+      if (alreadyRecovered) return current;
       const error = new Error('Synchronization snapshot was rejected as stale.');
       error.code = 'SYNC_SNAPSHOT_STALE';
       throw error;
