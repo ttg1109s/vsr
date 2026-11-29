@@ -136,6 +136,7 @@ export class HttpJsonTransport {
     try { health = await fetch(`${this.baseUrl}/health`, { headers: this.requestHeaders(), credentials: this.credentials }); }
     catch (error) { throw this.classifyError(error, 'not-sent', 'HEALTH_CHECK_FAILED'); }
     if (!health.ok) throw this.classifyError(new Error(`Engine service unavailable (${health.status}).`), 'not-sent', 'SERVICE_UNAVAILABLE');
+    if (this.closed) throw this.classifyError(new Error('JSON transport is closed.'), 'not-sent', 'TRANSPORT_CLOSED');
     await this.establishSession();
     if (this.closed) throw this.classifyError(new Error('JSON transport is closed.'), 'not-sent', 'TRANSPORT_CLOSED');
     try {
