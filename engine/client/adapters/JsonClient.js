@@ -535,7 +535,18 @@ export class JsonClient {
   }
 
   emit(message) {
-    for (const listener of this.listeners) listener(message);
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(message);
+      } catch (error) {
+        if (message?.type === 'client.listener.error') continue;
+        const listenerError = { type: 'client.listener.error', sourceEvent: message?.type || null, error };
+        for (const observer of [...this.listeners]) {
+          if (observer === listener) continue;
+          try { observer(listenerError); } catch {}
+        }
+      }
+    }
   }
 
   subscribe(listener) {
