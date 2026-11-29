@@ -2635,14 +2635,7 @@
         "startTime": {
           "type": "number"
         },
-        "seed": {
-          "type": [
-            "string",
-            "number",
-            "boolean",
-            "null"
-          ]
-        },
+        "seed": {},
         "trajectories": {
           "type": "array",
           "items": {
@@ -2696,14 +2689,7 @@
         "startTime": {
           "type": "number"
         },
-        "seed": {
-          "type": [
-            "string",
-            "number",
-            "boolean",
-            "null"
-          ]
-        },
+        "seed": {},
         "trajectories": {
           "type": "array",
           "items": {
@@ -2791,6 +2777,9 @@
         "sequence": {
           "type": "integer",
           "minimum": 0
+        },
+        "physicsVersion": {
+          "const": "3d-native-constrained-v2"
         }
       },
       "additionalProperties": true
