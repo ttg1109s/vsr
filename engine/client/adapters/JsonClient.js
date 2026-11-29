@@ -38,7 +38,7 @@ export class JsonClient {
     this.snapshot = null;
     this.commandSequence = 0;
     this.protocolProcessor = new JsonClientProtocolEventProcessor(this);
-    this.resyncPromise = null;
+    // SnapshotSynchronizer owns recovery promise state.
     this.disposed = false;
     this.timelineManager = new JsonClientTimeline(this);
     this.commandDispatcher = new JsonClientCommandDispatcher(this);
@@ -62,6 +62,7 @@ export class JsonClient {
 
   get eventCursor(){return this.protocolProcessor.eventCursor;} set eventCursor(v){this.protocolProcessor.eventCursor=v;}
   get protocolEpoch(){return this.protocolProcessor.protocolEpoch;} set protocolEpoch(v){this.protocolProcessor.protocolEpoch=v;}
+  get resyncPromise(){return this.snapshotSynchronizer.resyncPromise;} set resyncPromise(v){this.snapshotSynchronizer.resyncPromise=v;}
 
 
   validateSnapshotEnvelope(snapshot) {
