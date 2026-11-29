@@ -8,6 +8,7 @@ import { JsonStateStore } from '../state/JsonStateStore.js';
 import { JsonClientTimeline } from './JsonClientTimeline.js';
 import { JsonClientCommandDispatcher } from './JsonClientCommandDispatcher.js';
 import { JsonClientSnapshotSynchronizer } from './JsonClientSnapshotSynchronizer.js';
+import { JsonClientProtocolEventProcessor } from './JsonClientProtocolEventProcessor.js';
 import { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, sampleSpriteTrajectoryV2, getSpriteTrajectoryAck, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle, createSpriteMotionLifecyclePlayer, sampleSpriteMotionLifecycle } from './JsonClientMotion.js';
 export { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, sampleSpriteTrajectoryV2, getSpriteTrajectoryAck, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle, createSpriteMotionLifecyclePlayer, sampleSpriteMotionLifecycle } from './JsonClientMotion.js';
 
@@ -36,8 +37,7 @@ export class JsonClient {
     this.store = new JsonStateStore();
     this.snapshot = null;
     this.commandSequence = 0;
-    this.eventCursor = null;
-    this.protocolEpoch = null;
+    this.protocolProcessor = new JsonClientProtocolEventProcessor(this);
     this.resyncPromise = null;
     this.disposed = false;
     this.timelineManager = new JsonClientTimeline(this);
