@@ -629,7 +629,31 @@ export class JsonClient {
     }
     let ack;
     try {
-      ack = JSON.parse(await this.transport.request(JSON.stringify(command)));
+      const rawAck = await this.transport.request(JSON.stringify(command));
+      try { ack = JSON.parse(rawAck); }
+      catch (cause) {
+        const error = new Error('Transport returned malformed command acknowledgment JSON.');
+        error.code = 'ACK_JSON_INVALID';
+        error.outcome = 'unknown';
+        error.commandId = command.commandId;
+        error.cause = cause;
+        throw error;
+      }
+      const validAck = ack && typeof ack === 'object' && !Array.isArray(ack) &&
+        ack.protocol === 'vsr' && ack.type === 'ack' &&
+        Number.isSafeInteger(ack.protocolVersion) && ack.protocolVersion > 0 &&
+        ack.commandId === command.commandId && typeof ack.ok === 'boolean' &&
+        Number.isSafeInteger(ack.revision) && ack.revision >= 0 &&
+        Number.isSafeInteger(ack.stateRevision) && ack.stateRevision >= 0 &&
+        (ack.ok === true || (ack.error && typeof ack.error === 'object' && typeof ack.error.code === 'string'));
+      if (!validAck) {
+        const error = new Error('Transport returned an invalid or mismatched command acknowledgment.');
+        error.code = 'ACK_PROTOCOL_INVALID';
+        error.outcome = 'unknown';
+        error.commandId = command.commandId;
+        error.acknowledgment = ack;
+        throw error;
+      }
       if (name === 'inventory.transfer') {
         const transfer = this.pendingItemTransfers.get(command.commandId);
         if (transfer && ack?.ok === true && ack.result?.success !== false) {
