@@ -1,4 +1,3 @@
-import { normalizeSpriteProtocol, validateSpriteProtocol } from '../../protocol/JsonProtocol.js';
 /**
  * JSON-only client transport. It has no Engine import or Engine reference.
  * A host may be local, worker-backed, HTTP, or WebSocket as long as it
@@ -36,9 +35,9 @@ export class JsonClient {
     this.listeners = new Set();
     this.store = new JsonStateStore();
     this.snapshot = null;
-    // CommandDispatcher owns command sequence state.
+    // Collaborator-owned protocol and command state is initialized by its manager.
     this.protocolProcessor = new JsonClientProtocolEventProcessor(this);
-    // SnapshotSynchronizer owns recovery promise state.
+    // Recovery state is owned by SnapshotSynchronizer.
     this.disposed = false;
     this.timelineManager = new JsonClientTimeline(this);
     this.commandDispatcher = new JsonClientCommandDispatcher(this);
