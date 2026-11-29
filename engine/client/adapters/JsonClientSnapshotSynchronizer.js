@@ -1,6 +1,6 @@
 /** Snapshot synchronization and recovery orchestration. */
 export class JsonClientSnapshotSynchronizer {
- constructor(client){this.client=client;}
+ constructor(client){this.client=client;return new Proxy(this,{get(target,key,receiver){if(key in target)return Reflect.get(target,key,receiver);const value=target.client[key];return typeof value==='function'?value.bind(target.client):value;},set(target,key,value,receiver){if(key in target)return Reflect.set(target,key,value,receiver);target.client[key]=value;return true;}});}
  async refreshSnapshot() {
     const acknowledgement = await this.dispatch('snapshot.get', {}, { includeRevision: false });
     const snapshot = acknowledgement.result;
