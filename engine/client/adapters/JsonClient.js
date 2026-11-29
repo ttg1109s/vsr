@@ -717,9 +717,19 @@ export class JsonClient {
 
   async refreshSnapshot() {
     const acknowledgement = await this.dispatch('snapshot.get', {}, { includeRevision: false });
-    if (acknowledgement.result?.type !== 'snapshot') throw new Error('Engine did not return a valid snapshot.');
-    this.processTimelineSnapshot(acknowledgement.result);
-    this.setSnapshot(acknowledgement.result, 'snapshot.refresh');
+    const snapshot = acknowledgement.result;
+    if (snapshot?.type !== 'snapshot' || !this.validateSnapshotEnvelope(snapshot)) {
+      const error = new Error('Engine returned an invalid snapshot during synchronization.');
+      error.code = 'SYNC_SNAPSHOT_INVALID';
+      throw error;
+    }
+    const accepted = this.setSnapshot(snapshot, 'snapshot.refresh');
+    if (!accepted) {
+      const error = new Error('Synchronization snapshot was rejected as stale.');
+      error.code = 'SYNC_SNAPSHOT_STALE';
+      throw error;
+    }
+    this.processTimelineSnapshot(snapshot);
     return this.getSnapshot();
   }
 
