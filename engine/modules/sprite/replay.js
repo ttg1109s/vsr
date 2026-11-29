@@ -1,9 +1,10 @@
 import {createBezierTrajectory,createLinearPhysicsSegment} from './trajectory.js';
+import { createSpriteReplay, validateSpriteReplay, deterministicFingerprint, compareSpriteReplayResults, SPRITE_REPLAY_FORMAT } from '../../protocol/JsonProtocol.js';
+
 import {AuthoritativeSpriteSimulation} from './AuthoritativeSimulation.js';
 const stable=value=>{if(value instanceof Map)return [...value].sort(([a],[b])=>String(a).localeCompare(String(b))).map(([k,v])=>[k,stable(v)]);if(Array.isArray(value))return value.map(stable);if(value&&typeof value==='object'){const out={};for(const k of Object.keys(value).sort())if(typeof value[k]!=='function')out[k]=stable(value[k]);return out;}return value;};
 export function deterministicFingerprint(value){const text=JSON.stringify(stable(value));let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}return(h>>>0).toString(16).padStart(8,'0');}
 export function describeTrajectory(t){if(t.type==='physics')return{type:'physics',segmentId:t.segmentId,startTime:t.startTime,duration:t.duration,initialPosition:t.initialPosition,initialVelocity:t.initialVelocity,acceleration:t.acceleration};if(t.type==='bezier')return{type:'bezier',segmentId:t.segmentId,startTime:t.startTime,duration:t.duration,points:t.points,easing:t.easingName||'linear'};if(t.type==='bezier-chain')return{type:'bezier-chain',segmentId:t.segmentId,startTime:t.startTime,duration:t.duration,segments:t.segments.map(describeTrajectory)};if(t.type==='linear')return{type:'linear',segmentId:t.segmentId,startTime:t.startTime,duration:t.duration,startPosition:t.startPosition,endPosition:t.endPosition};throw new TypeError(`Unsupported replay trajectory type: ${t.type}`);}
-export const SPRITE_REPLAY_FORMAT='vsr.sprite.replay.v2';
 export function createSpriteReplay({simulationOptions={},bodies,initialTrajectories,physicsByBody={},startTime=0,seed=null}={}){
  if(!(initialTrajectories instanceof Map))throw new TypeError('initialTrajectories must be a Map.');
  const trajectories=[...initialTrajectories].sort(([a],[b])=>String(a).localeCompare(String(b))).map(([id,t])=>[id,describeTrajectory(t)]);
