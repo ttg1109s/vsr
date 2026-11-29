@@ -117,7 +117,7 @@ export class JsonClient {
       this.protocolEpoch = message.protocolEpoch;
       this.processProtocolTimelineEvent(message);
       if (message.event === 'sprite.motion.lifecycle') {
-        try { validateMotionLifecycleProtocol(message.payload); this.emit({ type: 'sprite.motion.lifecycle', lifecycle: structuredClone(message.payload), eventId: message.eventId, sequence }); }
+        try { validateSpriteMotionLifecycle(message.payload); this.emit({ type: 'sprite.motion.lifecycle', lifecycle: structuredClone(message.payload), eventId: message.eventId, sequence }); }
         catch (error) { this.emit({ type: 'sprite.motion.lifecycle.invalid', payload: structuredClone(message.payload), error, eventId: message.eventId, sequence }); }
       }
       if (['presentation.sprite.simulation','presentation.sprite.simulation.v3','presentation.sprite.trajectory.v3','presentation.sprite.trajectory.v2'].includes(message.event)) {
