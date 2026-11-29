@@ -1,13 +1,13 @@
 /** Command construction, acknowledgment validation, and outcome bookkeeping. */
 export class JsonClientCommandDispatcher {
- constructor(client){this.client=client;}
+ constructor(client){this.client=client;this.commandSequence=0;}
  async dispatch(name, payload = {}, { includeRevision = true, commandId } = {}) {
     if (this.client.disposed) throw new Error('JsonClient is disposed.');
     const command = {
       protocol: 'vsr',
       protocolVersion: this.client.snapshot?.protocolVersion || 2,
       type: 'command',
-      commandId: commandId || `client_${Date.now().toString(36)}_${(++this.client.commandSequence).toString(36)}`,
+      commandId: commandId || `client_${Date.now().toString(36)}_${(++this.commandSequence).toString(36)}`,
       command: name,
       payload: structuredClone(payload)
     };
