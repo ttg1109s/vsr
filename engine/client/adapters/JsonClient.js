@@ -40,21 +40,23 @@ export class JsonClient {
     this.protocolEpoch = null;
     this.resyncPromise = null;
     this.disposed = false;
-    this.stackTimeLine = [];
-    this.timelineSnapshot = null;
-    this.timelineInitialized = false;
-    this.timelineCommandIds = new Set();
-    this.pendingActionCommands = new Map();
-    this.timelineActionOutcomeCommandIds = new Set();
-    this.timelineEndingKeys = new Set();
-    this.pendingItemTransfers = new Map();
-    this.timelineTransferCommandIds = new Set();
-    this.transferredItemIds = new Set();
     this.timelineManager = new JsonClientTimeline(this);
     this.commandDispatcher = new JsonClientCommandDispatcher(this);
     this.snapshotSynchronizer = new JsonClientSnapshotSynchronizer(this);
     this.unsubscribeTransport = transport.subscribe(raw => this.receive(raw));
   }
+
+  // Compatibility accessors: TimelineManager is now the state owner.
+  get stackTimeLine(){return this.timelineManager.stackTimeLine;} set stackTimeLine(v){this.timelineManager.stackTimeLine=v;}
+  get timelineSnapshot(){return this.timelineManager.timelineSnapshot;} set timelineSnapshot(v){this.timelineManager.timelineSnapshot=v;}
+  get timelineInitialized(){return this.timelineManager.timelineInitialized;} set timelineInitialized(v){this.timelineManager.timelineInitialized=v;}
+  get timelineCommandIds(){return this.timelineManager.timelineCommandIds;}
+  get pendingActionCommands(){return this.timelineManager.pendingActionCommands;}
+  get timelineActionOutcomeCommandIds(){return this.timelineManager.timelineActionOutcomeCommandIds;}
+  get timelineEndingKeys(){return this.timelineManager.timelineEndingKeys;}
+  get pendingItemTransfers(){return this.timelineManager.pendingItemTransfers;}
+  get timelineTransferCommandIds(){return this.timelineManager.timelineTransferCommandIds;}
+  get transferredItemIds(){return this.timelineManager.transferredItemIds;}
 
   receive(raw) {
     let message;
