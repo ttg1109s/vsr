@@ -92,8 +92,15 @@ export class WorkerJsonTransport {
       error.outcome = 'unknown';
       return Promise.reject(error);
     }
+    let command;
+    try {
+      command = typeof commandJson === 'string' ? JSON.parse(commandJson) : commandJson;
+    } catch (error) {
+      error.code = error.code || 'COMMAND_JSON_INVALID';
+      error.outcome = 'not-sent';
+      return Promise.reject(error);
+    }
     const requestId = `vsr_req_${Date.now().toString(36)}_${(++this.sequence).toString(36)}`;
-    const command = typeof commandJson === 'string' ? JSON.parse(commandJson) : commandJson;
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         const pending = this.pending.get(requestId);
