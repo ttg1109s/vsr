@@ -147,7 +147,7 @@ export class JsonClient {
         message.payload && typeof message.payload === 'object' && !Array.isArray(message.payload);
       if (!required) { this.emit({ type: 'protocol.invalid', reason: 'event-envelope', message }); return; }
       const engineChanged = !!(message.engineId && this.snapshot?.engineId && message.engineId !== this.snapshot.engineId);
-      const epochChanged = !!(this.protocolEpoch && message.protocolEpoch !== this.protocolEpoch);
+      const epochChanged = this.protocolEpoch !== null && message.protocolEpoch !== this.protocolEpoch;
       if (engineChanged || epochChanged) {
         if (engineChanged) this.resetTimelineForEngineChange();
         this.eventCursor = null;
@@ -549,9 +549,11 @@ export class JsonClient {
     if (!this.validateSnapshotEnvelope(snapshot)) return false;
     const previous = this.snapshot;
     const sameEngine = previous?.engineId && snapshot.engineId && previous.engineId === snapshot.engineId;
+    const sameEpoch = sameEngine && previous.protocolEpoch === snapshot.protocolEpoch;
+    const generationChanged = !!previous && (previous.engineId !== snapshot.engineId || previous.protocolEpoch !== snapshot.protocolEpoch);
     const incomingRevision = Number.isSafeInteger(snapshot.stateRevision) ? snapshot.stateRevision : null;
     const previousRevision = Number.isSafeInteger(previous?.stateRevision) ? previous.stateRevision : null;
-    if (sameEngine && incomingRevision !== null && previousRevision !== null && incomingRevision < previousRevision) {
+    if (sameEpoch && incomingRevision !== null && previousRevision !== null && incomingRevision < previousRevision) {
       this.emit({ type: 'snapshot.stale', reason, engineId: snapshot.engineId, stateRevision: incomingRevision, currentStateRevision: previousRevision });
       return false;
     }
@@ -560,7 +562,13 @@ export class JsonClient {
       this.protocolEpoch = snapshot.protocolEpoch;
       this.emit({ type: 'synchronization.engineChanged', previousEngineId: previous.engineId, engineId: snapshot.engineId });
     }
-    if (previous?.engineId === snapshot.engineId && this.protocolEpoch && snapshot.protocolEpoch !== this.protocolEpoch) this.eventCursor = null;
+    if (generationChanged) {
+      this.eventCursor = null;
+      if (previous?.engineId === snapshot.engineId && previous.protocolEpoch !== snapshot.protocolEpoch) {
+        this.resetTimelineForEngineChange();
+        this.emit({ type: 'synchronization.generationChanged', engineId: snapshot.engineId, protocolEpoch: snapshot.protocolEpoch, reason: 'epoch' });
+      }
+    }
     this.protocolEpoch = snapshot.protocolEpoch;
     this.store.update(snapshot, reason);
     this.snapshot = this.store.getSnapshot();
