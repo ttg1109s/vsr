@@ -26,21 +26,6 @@ const timestampFromSnapshot = snapshot => {
 
 
 
-/** Host/client-side playback helper for canonical authoritative motion LUTs. */
-export function createSpriteMotionLUTPlayer(payload) {
-  validateMotionLUTProtocol(payload);
-  return new ClientMotionLUTPlayer(payload);
-}
-export function sampleSpriteMotionLUT(payload, time) {
-  return createSpriteMotionLUTPlayer(payload).seek(time);
-}
-
-/** Validate the authoritative lifecycle envelope delivered to JSON-only clients. */
-export function validateSpriteMotionLifecycle(payload){validateMotionLifecycleProtocol(payload);return true;}
-/** Lifecycle playback is only available after terminal finalization supplied a canonical LUT. */
-export function createSpriteMotionLifecyclePlayer(payload){validateMotionLifecycleProtocol(payload);if(payload.status!=='terminal'||!payload.canonicalMotionLUT)throw new TypeError('Motion lifecycle has no terminal canonical LUT yet.');return new ClientMotionLUTPlayer(payload.canonicalMotionLUT);}
-export function sampleSpriteMotionLifecycle(payload,time){return createSpriteMotionLifecyclePlayer(payload).seek(time);}
-
 export class JsonClient {
   constructor(transport) {
     if (!transport || typeof transport.request !== 'function' || typeof transport.subscribe !== 'function') {
