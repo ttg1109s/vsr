@@ -36,7 +36,7 @@ export class JsonClient {
     this.listeners = new Set();
     this.store = new JsonStateStore();
     this.snapshot = null;
-    this.commandSequence = 0;
+    // CommandDispatcher owns command sequence state.
     this.protocolProcessor = new JsonClientProtocolEventProcessor(this);
     // SnapshotSynchronizer owns recovery promise state.
     this.disposed = false;
@@ -61,6 +61,7 @@ export class JsonClient {
   receive(raw) { return this.protocolProcessor.receive(raw); }
 
   get eventCursor(){return this.protocolProcessor.eventCursor;} set eventCursor(v){this.protocolProcessor.eventCursor=v;}
+  get commandSequence(){return this.commandDispatcher.commandSequence;} set commandSequence(v){this.commandDispatcher.commandSequence=v;}
   get protocolEpoch(){return this.protocolProcessor.protocolEpoch;} set protocolEpoch(v){this.protocolProcessor.protocolEpoch=v;}
   get resyncPromise(){return this.snapshotSynchronizer.resyncPromise;} set resyncPromise(v){this.snapshotSynchronizer.resyncPromise=v;}
 
