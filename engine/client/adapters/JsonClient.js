@@ -6,6 +6,7 @@ import { normalizeSpriteProtocol, validateSpriteProtocol } from '../../protocol/
  */
 import { JsonStateStore } from '../state/JsonStateStore.js';
 import { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, sampleSpriteTrajectoryV2, getSpriteTrajectoryAck, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle, createSpriteMotionLifecyclePlayer, sampleSpriteMotionLifecycle } from './JsonClientMotion.js';
+export { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, sampleSpriteTrajectoryV2, getSpriteTrajectoryAck, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle, createSpriteMotionLifecyclePlayer, sampleSpriteMotionLifecycle } from './JsonClientMotion.js';
 
 
 const deepEqualTimeline = (a, b) => {
