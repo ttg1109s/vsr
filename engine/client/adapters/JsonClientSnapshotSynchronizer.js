@@ -28,7 +28,7 @@ export class JsonClientSnapshotSynchronizer {
   resynchronize(reason = 'manual') {
     if (this.resyncPromise) return this.resyncPromise;
     this.client.emit({ type: 'synchronization.started', reason });
-    this.resyncPromise = this.client.refreshSnapshot()
+    this.resyncPromise = this.refreshSnapshot()
       .then(snapshot => {
         this.client.emit({ type: 'synchronization.recovered', source: 'snapshot.get', reason, eventSequence: snapshot?.eventSequence });
         return snapshot;
