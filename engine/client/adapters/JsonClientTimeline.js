@@ -1,16 +1,18 @@
 /** Timeline projection and diff responsibility extracted from JsonClient. */
 export class JsonClientTimeline {
-  constructor(client) { this.client = client; }
-  get stackTimeLine(){return this.client.stackTimeLine;} set stackTimeLine(v){this.client.stackTimeLine=v;}
-  get timelineSnapshot(){return this.client.timelineSnapshot;} set timelineSnapshot(v){this.client.timelineSnapshot=v;}
-  get timelineInitialized(){return this.client.timelineInitialized;} set timelineInitialized(v){this.client.timelineInitialized=v;}
-  get timelineCommandIds(){return this.client.timelineCommandIds;}
-  get pendingActionCommands(){return this.client.pendingActionCommands;}
-  get timelineActionOutcomeCommandIds(){return this.client.timelineActionOutcomeCommandIds;}
-  get timelineEndingKeys(){return this.client.timelineEndingKeys;}
-  get pendingItemTransfers(){return this.client.pendingItemTransfers;}
-  get timelineTransferCommandIds(){return this.client.timelineTransferCommandIds;}
-  get transferredItemIds(){return this.client.transferredItemIds;}
+  constructor(client) {
+    this.client = client;
+    this.stackTimeLine = [];
+    this.timelineSnapshot = null;
+    this.timelineInitialized = false;
+    this.timelineCommandIds = new Set();
+    this.pendingActionCommands = new Map();
+    this.timelineActionOutcomeCommandIds = new Set();
+    this.timelineEndingKeys = new Set();
+    this.pendingItemTransfers = new Map();
+    this.timelineTransferCommandIds = new Set();
+    this.transferredItemIds = new Set();
+  }
   emit(message){return this.client.emit(message);}
   resetTimelineForEngineChange() {
     if (!this.timelineInitialized && this.stackTimeLine.length === 0) return;
