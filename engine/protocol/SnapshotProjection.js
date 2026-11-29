@@ -4,17 +4,6 @@ import { COMMUNICATION_SENDER_ID, UNKNOWN_SENDER_ID } from '../modules/chat/syst
 import { cloneJsonValue } from './ProtocolUtils.js';
 
 const RUNTIME_ONLY_STATE_KEYS=new Set(['effectQueue','isSyncQueueRunning','isAsyncQueueRunning','pausedBackgroundTasks']);
-export function cloneJsonValue(value,seen=new WeakSet()){
- if(value===null||typeof value==='string'||typeof value==='boolean')return value;
- if(typeof value==='number'){if(!Number.isFinite(value))throw new TypeError('Protocol JSON cannot contain non-finite numbers.');return value;}
- if(value===undefined||typeof value==='function'||typeof value==='symbol')return undefined;
- if(typeof value!=='object')throw new TypeError(`Unsupported protocol value: ${typeof value}`);
- if(seen.has(value))throw new TypeError('Protocol JSON cannot contain circular references.');seen.add(value);
- let out;if(Array.isArray(value))out=value.map(v=>{const c=cloneJsonValue(v,seen);return c===undefined?null:c;});
- else if(value instanceof Date)out=value.toISOString();
- else{out=Object.create(null);for(const k of Object.keys(value)){const c=cloneJsonValue(value[k],seen);if(c!==undefined)Object.defineProperty(out,k,{value:c,enumerable:true,writable:true,configurable:true});}}
- seen.delete(value);return out;
-}
 const poseLocationForProtocol=(runtimePosition,definitionPosition)=>Array.isArray(runtimePosition)?runtimePosition:(Array.isArray(runtimePosition?.location)?runtimePosition.location:definitionPosition?.location||[0,0,0]);
 const id=(p,n)=>`${p}_${Date.now().toString(36)}_${n.toString(36)}`;
 // Snapshot projections must be deterministic. Random resolver expressions are
@@ -27,8 +16,7 @@ const hasSnapshotUnsafeExpression=value=>{
 };
 
 export function createProtocolSnapshot(engine, options = {}) {
-  void options;
- createSnapshot(engine){
+ const protocol=options.protocol||{};
   const apiStateAccess = engine?.api?.engine?.state;
   const stateAccess = typeof apiStateAccess?.getRuntimeRoot === 'function'
    ? apiStateAccess
@@ -393,8 +381,8 @@ export function createProtocolSnapshot(engine, options = {}) {
    itemCount:inventoryIds.length,inventoryLimit:ownerLimit>0?ownerLimit:null
   };
   const snapshot={
-   protocol:'vsr',protocolVersion:this.protocolVersion,type:'snapshot',engineId:this.engineId,protocolEpoch:this.epoch,
-   revision:this.stateRevision,stateRevision:this.stateRevision,eventSequence:this.eventSequence,
+   protocol:'vsr',protocolVersion:protocol.protocolVersion,type:'snapshot',engineId:protocol.engineId,protocolEpoch:protocol.epoch,
+   revision:protocol.stateRevision,stateRevision:protocol.stateRevision,eventSequence:protocol.eventSequence,
    createdAt:new Date().toISOString(),
    game:{initialized:!!engine.src,sceneId,routerId},
    presentation:{
@@ -414,16 +402,4 @@ export function createProtocolSnapshot(engine, options = {}) {
    session,state
   };
   return snapshot;
- }
-
- checkpoint(){return cloneJsonValue({format:'vsr.protocol.checkpoint.v1',protocolVersion:this.protocolVersion,engineId:this.engineId,epoch:this.epoch,stateRevision:this.stateRevision,eventSequence:this.eventSequence,commandSequence:this.commandSequence,eventLog:this.eventLog,commandResults:[...this.commandResults.entries()]});}
- async restoreCheckpoint(checkpoint,{incrementEpoch=true,persistResults=true}={}){
-  if(!checkpoint||typeof checkpoint!=='object'||checkpoint.format!=='vsr.protocol.checkpoint.v1'||checkpoint.protocolVersion!==this.protocolVersion||typeof checkpoint.engineId!=='string'||!checkpoint.engineId||!Number.isSafeInteger(checkpoint.epoch)||checkpoint.epoch<0||!Number.isSafeInteger(checkpoint.stateRevision)||checkpoint.stateRevision<0||!Number.isSafeInteger(checkpoint.eventSequence)||checkpoint.eventSequence<0||!Number.isSafeInteger(checkpoint.commandSequence)||checkpoint.commandSequence<0||!Array.isArray(checkpoint.eventLog)||!Array.isArray(checkpoint.commandResults))throw new TypeError('Invalid protocol checkpoint.');
-  if(checkpoint.eventLog.length>this.maxEvents||checkpoint.commandResults.length>this.maxRememberedCommands)throw new TypeError('Protocol checkpoint exceeds configured bounds.');
-  let previousSequence=0;for(const event of checkpoint.eventLog){if(!event||event.protocol!=='vsr'||event.protocolVersion!==this.protocolVersion||event.type!=='event'||typeof event.event!=='string'||!Number.isSafeInteger(event.sequence)||event.sequence<=previousSequence||event.sequence>checkpoint.eventSequence||!Number.isSafeInteger(event.stateRevision)||event.stateRevision<0||event.stateRevision>checkpoint.stateRevision)throw new TypeError('Protocol checkpoint contains invalid event continuity.');previousSequence=event.sequence;}
-  const stagedResults=new Map();for(const entry of checkpoint.commandResults){if(!Array.isArray(entry)||entry.length!==2||typeof entry[0]!=='string'||!entry[0]||!entry[1]||typeof entry[1].requestFingerprint!=='string'||!entry[1].ack||typeof entry[1].ack!=='object'||entry[1].ack.type!=='ack'||typeof entry[1].ack.commandId!=='string')throw new TypeError('Protocol checkpoint contains invalid command result.');if(stagedResults.has(entry[0]))throw new TypeError('Protocol checkpoint contains duplicate command result key.');stagedResults.set(entry[0],cloneJsonValue(entry[1]));}
-  if(previousSequence>checkpoint.eventSequence)throw new TypeError('Protocol checkpoint event sequence is inconsistent.');
-  if(persistResults&&this.idempotencyStore)for(const [key,record] of stagedResults)await this.idempotencyStore.set(key,cloneJsonValue(record));
-  this.cancelPresentationRequests('restored');this.engineId=checkpoint.engineId;this.epoch=checkpoint.epoch+(incrementEpoch?1:0);this.stateRevision=checkpoint.stateRevision;this.revision=this.stateRevision;this.eventSequence=checkpoint.eventSequence;this.commandSequence=checkpoint.commandSequence;this.eventLog=cloneJsonValue(checkpoint.eventLog);this.commandResults=stagedResults;this.presentationRequestSequence=0;return this.checkpoint();
- }
 }

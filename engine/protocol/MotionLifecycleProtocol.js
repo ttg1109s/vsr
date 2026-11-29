@@ -18,5 +18,4 @@ export function validateMotionLifecycleProtocol(payload){
  return true;
 }
 
-export function adaptSpriteTrajectory(payload) { const normalized=normalizeSpriteProtocol(payload); if(normalized.kind!=='trajectory')throw new TypeError('Expected Sprite trajectory payload.'); validateSpriteProtocol(normalized); return normalized; }
 

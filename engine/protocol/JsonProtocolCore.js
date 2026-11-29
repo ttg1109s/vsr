@@ -14,7 +14,7 @@ export class JsonProtocol{
  }
  subscribe(fn){if(typeof fn!=='function')throw new TypeError('Protocol listener must be a function.');this.listeners.add(fn);return()=>this.listeners.delete(fn);}
  registerCommand(name,fn){if(typeof name!=='string'||!name.trim()||typeof fn!=='function')throw new TypeError('Invalid command registration.');this.commandHandlers.set(name,fn);return()=>this.commandHandlers.delete(name);}
- createSnapshot(engine, options = {}) { return createProtocolSnapshot(engine, options); }
+ createSnapshot(engine, options = {}) { return createProtocolSnapshot(engine, { ...options, protocol: this }); }
  requestPresentation(operation,payload={}, {timeoutMs=2500}={}){
   // No presentation subscriber means this Engine is running headless (HTTP API,
   // CLI, unit-test harness, or server-side execution). Presentation requests

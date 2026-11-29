@@ -1,4 +1,5 @@
 import { deterministicFingerprint } from './ProtocolUtils.js';
+export { deterministicFingerprint } from './ProtocolUtils.js';
 
 // Sprite replay interchange contract belongs to the protocol boundary.
 const stableSpriteReplay=value=>{if(value instanceof Map)return [...value].sort(([a],[b])=>String(a).localeCompare(String(b))).map(([k,v])=>[k,stableSpriteReplay(v)]);if(Array.isArray(value))return value.map(stableSpriteReplay);if(value&&typeof value==='object'){const out={};for(const k of Object.keys(value).sort())if(typeof value[k]!=='function')out[k]=stableSpriteReplay(value[k]);return out;}return value;};
