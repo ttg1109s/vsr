@@ -548,6 +548,7 @@ export class JsonClient {
   setSnapshot(snapshot, reason) {
     if (!this.validateSnapshotEnvelope(snapshot)) return false;
     const previous = this.snapshot;
+    const trackedEpochBefore = this.protocolEpoch;
     const sameEngine = previous?.engineId && snapshot.engineId && previous.engineId === snapshot.engineId;
     const sameEpoch = sameEngine && previous.protocolEpoch === snapshot.protocolEpoch;
     const generationChanged = !!previous && (previous.engineId !== snapshot.engineId || previous.protocolEpoch !== snapshot.protocolEpoch);
@@ -566,7 +567,7 @@ export class JsonClient {
       this.eventCursor = null;
       if (previous?.engineId === snapshot.engineId && previous.protocolEpoch !== snapshot.protocolEpoch) {
         this.resetTimelineForEngineChange();
-        this.emit({ type: 'synchronization.generationChanged', engineId: snapshot.engineId, protocolEpoch: snapshot.protocolEpoch, reason: 'epoch' });
+        if (trackedEpochBefore === previous.protocolEpoch) this.emit({ type: 'synchronization.generationChanged', engineId: snapshot.engineId, protocolEpoch: snapshot.protocolEpoch, reason: 'epoch' });
       }
     }
     this.protocolEpoch = snapshot.protocolEpoch;
