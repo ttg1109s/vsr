@@ -37,15 +37,22 @@ export class WorkerJsonTransport {
       }
     };
     this.handleError = event => {
+      if (this.closed) return;
       const error = event.error || new Error(event.message || 'Engine Worker failed.');
       error.code = error.code || 'WORKER_FAILED';
       error.outcome = 'unknown';
+      this.closed = true;
       for (const pending of this.pending.values()) {
         clearTimeout(pending.timeout);
         pending.reject(error);
       }
       this.pending.clear();
+      this.worker.removeEventListener('message', this.handleMessage);
+      this.worker.removeEventListener('error', this.handleError);
+      this.worker.removeEventListener('messageerror', this.handleError);
+      try { this.worker.terminate(); } catch {}
       this.notifyListeners(JSON.stringify({ type: 'transport.error', message: error.message, code: error.code, outcome: error.outcome }));
+      this.listeners.clear();
     };
 
     this.worker.addEventListener('message', this.handleMessage);
@@ -68,8 +75,14 @@ export class WorkerJsonTransport {
 
   acknowledge(requestId, response = {}) {
     if (this.closed || typeof requestId !== 'string' || !requestId.trim()) return false;
-    this.worker.postMessage({ type: 'acknowledgment', requestId, response });
-    return true;
+    try {
+      this.worker.postMessage({ type: 'acknowledgment', requestId, response });
+      return true;
+    } catch (error) {
+      error.code = error.code || 'POST_MESSAGE_FAILED';
+      error.outcome = 'not-sent';
+      throw error;
+    }
   }
 
   request(commandJson) {
