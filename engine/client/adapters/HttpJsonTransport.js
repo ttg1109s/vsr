@@ -122,6 +122,9 @@ export class HttpJsonTransport {
           this.readyPromise = null;
           this.connectionGeneration++;
           try { source.close(); } catch {}
+          if (opened) {
+            this.notifyListeners(JSON.stringify({ type: 'transport.error', message: error.message, code: error.code, outcome: error.outcome }));
+          }
           fail(error);
         }
       };
