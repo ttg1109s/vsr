@@ -28,7 +28,12 @@ export class WorkerJsonTransport {
         this.pending.delete(message.requestId);
         clearTimeout(pending.timeout);
         if (message.ok) pending.resolve(message.body);
-        else pending.reject(new Error(message.error || 'Engine Worker request failed.'));
+        else {
+          const error = new Error(message.error || 'Engine Worker request failed.');
+          error.code = message.code || 'WORKER_REQUEST_FAILED';
+          error.outcome = message.outcome === 'not-sent' ? 'not-sent' : 'unknown';
+          pending.reject(error);
+        }
       }
     };
     this.handleError = event => {
