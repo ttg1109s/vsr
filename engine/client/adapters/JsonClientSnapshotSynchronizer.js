@@ -1,6 +1,6 @@
 /** Snapshot synchronization and recovery orchestration. */
 export class JsonClientSnapshotSynchronizer {
- constructor(client){this.client=client;}
+ constructor(client){this.client=client;this.resyncPromise=null;}
  async refreshSnapshot() {
     const acknowledgement = await this.client.dispatch('snapshot.get', {}, { includeRevision: false });
     const snapshot = acknowledgement.result;
@@ -26,14 +26,14 @@ export class JsonClientSnapshotSynchronizer {
   }
 
   resynchronize(reason = 'manual') {
-    if (this.client.resyncPromise) return this.client.resyncPromise;
+    if (this.resyncPromise) return this.resyncPromise;
     this.client.emit({ type: 'synchronization.started', reason });
-    this.client.resyncPromise = this.client.refreshSnapshot()
+    this.resyncPromise = this.client.refreshSnapshot()
       .then(snapshot => {
         this.client.emit({ type: 'synchronization.recovered', source: 'snapshot.get', reason, eventSequence: snapshot?.eventSequence });
         return snapshot;
       })
-      .finally(() => { this.client.resyncPromise = null; });
-    return this.client.resyncPromise;
+      .finally(() => { this.resyncPromise = null; });
+    return this.resyncPromise;
   }
 }
