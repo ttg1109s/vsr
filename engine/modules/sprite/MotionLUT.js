@@ -1,3 +1,4 @@
+import { serializeMotionLUTEnvelope } from '../../protocol/JsonProtocol.js';
 /** Canonical sampled motion representation and playback utilities.
  * LUTs are presentation outputs of authoritative motion; this module never solves physics.
  */
@@ -17,7 +18,7 @@ export function normalizeMotionSample(s){
 export function createMotionLUT({simulationId='motion',startTime=0,endTime,sampling={mode:'fixed',interpolation:'linear'},tracks=[],events=[],completion={status:'completed'},coordinateSystem={space:'world',dimension:3,lengthUnit:'engine-unit',timeUnit:'second',rotationFormat:'quaternion-wxyz'},protocolVersion=3}={}){
  if(!finite(startTime)||!finite(endTime)||endTime<startTime)throw new TypeError('Invalid LUT time range');
  const normalizedTracks=tracks.map(t=>{if(!t?.bodyId||!Array.isArray(t.samples)||!t.samples.length)throw new TypeError('Each track needs bodyId and samples');const samples=t.samples.map(normalizeMotionSample).sort((a,b)=>a.t-b.t);for(let i=1;i<samples.length;i++)if(samples[i].t<=samples[i-1].t)throw new TypeError('Track sample timestamps must be strictly increasing');return{bodyId:String(t.bodyId),samples};});
- return {protocol:'vsr.sprite',protocolVersion,kind:'motion-lut',simulation:{simulationId:String(simulationId),startTime,endTime,completion:{...completion}},coordinateSystem:{...coordinateSystem},sampling:{mode:sampling.mode||'fixed',interpolation:sampling.interpolation||'linear',...sampling},tracks:normalizedTracks,events:events.map(e=>({...e})),integrity:{authoritative:true,complete:true}};
+ return serializeMotionLUTEnvelope({simulationId,startTime,endTime,sampling,tracks:normalizedTracks,events,completion,coordinateSystem,protocolVersion});
 }
 export function sampleMotionTrack(track,time,{interpolation='linear'}={}){
  if(!track?.samples?.length||!finite(time))throw new TypeError('Track and finite time required');const a=track.samples;
