@@ -1647,7 +1647,7 @@
           "minimum": 0
         },
         "motionLUT": {
-          "$ref": "#/$defs/motionLUTV3"
+          "$ref": "#/$defs/spriteTrajectoryMotionLUT"
         },
         "transformTrajectory": {
           "type": "array",
@@ -2557,6 +2557,57 @@
       "type": "array",
       "minItems": 4,
       "maxItems": 4,
+      "items": {
+        "type": "number"
+      }
+    },
+    "spriteTrajectoryMotionLUT": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "kind",
+        "simulation",
+        "sampling",
+        "tracks",
+        "events",
+        "integrity"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "vsr.sprite"
+        },
+        "protocolVersion": {
+          "const": 3
+        },
+        "kind": {
+          "const": "motion-lut"
+        },
+        "simulation": {
+          "type": "object"
+        },
+        "coordinateSystem": {
+          "type": "object"
+        },
+        "sampling": {
+          "type": "object"
+        },
+        "tracks": {
+          "type": "array"
+        },
+        "events": {
+          "type": "array"
+        },
+        "integrity": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
       "items": {
         "type": "number"
       }
