@@ -2611,6 +2611,275 @@
       "items": {
         "type": "number"
       }
+    },
+    "spriteReplayV1": {
+      "type": "object",
+      "required": [
+        "simulationOptions",
+        "bodies",
+        "physicsByBody",
+        "startTime",
+        "trajectories",
+        "fingerprint"
+      ],
+      "properties": {
+        "simulationOptions": {
+          "type": "object"
+        },
+        "bodies": {
+          "type": "object"
+        },
+        "physicsByBody": {
+          "type": "object"
+        },
+        "startTime": {
+          "type": "number"
+        },
+        "seed": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "trajectories": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "fingerprint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "const": "vsr.sprite.replay.v1"
+        }
+      },
+      "additionalProperties": true,
+      "title": "Sprite Replay Format v1 (legacy)"
+    },
+    "spriteReplayV2": {
+      "type": "object",
+      "required": [
+        "simulationOptions",
+        "bodies",
+        "physicsByBody",
+        "startTime",
+        "trajectories",
+        "fingerprint",
+        "format",
+        "compatibility"
+      ],
+      "properties": {
+        "simulationOptions": {
+          "type": "object"
+        },
+        "bodies": {
+          "type": "object"
+        },
+        "physicsByBody": {
+          "type": "object"
+        },
+        "startTime": {
+          "type": "number"
+        },
+        "seed": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "trajectories": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "fingerprint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "const": "vsr.sprite.replay.v2"
+        },
+        "compatibility": {
+          "type": "object",
+          "required": [
+            "trajectorySchema",
+            "physicsModel"
+          ],
+          "properties": {
+            "trajectorySchema": {
+              "const": 1
+            },
+            "physicsModel": {
+              "const": "authoritative-sprite-v1"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true,
+      "title": "Sprite Replay Format v2"
+    },
+    "spriteReplay": {
+      "title": "Sprite Replay interchange contract",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/spriteReplayV1"
+        },
+        {
+          "$ref": "#/$defs/spriteReplayV2"
+        }
+      ]
+    },
+    "rigidBodyCheckpointV1": {
+      "title": "RigidBody World Checkpoint v1",
+      "type": "object",
+      "required": [
+        "version",
+        "bodies",
+        "t",
+        "tick"
+      ],
+      "properties": {
+        "format": {
+          "const": "vsr.rigidbody-world.checkpoint"
+        },
+        "version": {
+          "const": 1
+        },
+        "bodies": {
+          "type": "array"
+        },
+        "t": {
+          "type": "number"
+        },
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "array"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "rigidBodyCheckpointV2": {
+      "title": "RigidBody World Checkpoint v2",
+      "type": "object",
+      "required": [
+        "version",
+        "bodies",
+        "t",
+        "tick"
+      ],
+      "properties": {
+        "format": {
+          "const": "vsr.rigidbody-world.checkpoint"
+        },
+        "version": {
+          "const": 2
+        },
+        "physicsVersion": {
+          "const": "3d-native-constrained-v2"
+        },
+        "bodies": {
+          "type": "array"
+        },
+        "t": {
+          "type": "number"
+        },
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "array"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "rigidBodyCheckpoint": {
+      "title": "RigidBody World Checkpoint contract",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/rigidBodyCheckpointV1"
+        },
+        {
+          "$ref": "#/$defs/rigidBodyCheckpointV2"
+        }
+      ]
+    },
+    "spriteFailureSnapshot": {
+      "title": "Sprite Failure Snapshot v1",
+      "type": "object",
+      "required": [
+        "format"
+      ],
+      "properties": {
+        "format": {
+          "const": "vsr.sprite.failure-snapshot.v1"
+        }
+      },
+      "additionalProperties": true
+    },
+    "durableOperationRecord": {
+      "title": "Durable Operation Record",
+      "type": "object",
+      "required": [
+        "key",
+        "status",
+        "completedAt"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "const": "completed"
+        },
+        "completedAt": {
+          "type": "number"
+        },
+        "result": {}
+      },
+      "additionalProperties": true
     }
   }
 }
