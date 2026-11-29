@@ -1,6 +1,6 @@
 /** Command construction, acknowledgment validation, and outcome bookkeeping. */
 export class JsonClientCommandDispatcher {
- constructor(client){this.client=client;}
+ constructor(client){this.client=client;return new Proxy(this,{get(target,key,receiver){if(key in target)return Reflect.get(target,key,receiver);const value=target.client[key];return typeof value==='function'?value.bind(target.client):value;},set(target,key,value,receiver){if(key in target)return Reflect.set(target,key,value,receiver);target.client[key]=value;return true;}});}
  async dispatch(name, payload = {}, { includeRevision = true, commandId } = {}) {
     if (this.disposed) throw new Error('JsonClient is disposed.');
     const command = {
