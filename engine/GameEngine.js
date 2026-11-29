@@ -12,7 +12,7 @@ import {ChatSystem} from './modules/Chat.js';
 import {AutomationSystem} from './modules/Automation.js';
 import {SpriteSystem} from './modules/Sprite.js';
 import {AuthoritativeSpriteSimulation} from './modules/sprite/AuthoritativeSimulation.js';
-import {createEngineAPI} from './protocol/index.js';
+import {createEngineAPI} from './api/EngineAPI.js';
 import {ProtocolCommands} from './core/ProtocolCommands.js';
 import {Lifecycle} from './core/Lifecycle.js';
 import {SaveRestore} from './core/SaveRestore.js';

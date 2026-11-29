@@ -1,6 +1,7 @@
 export { GameEngine } from './GameEngine.js';
 export { NotificationSystem } from './modules/Notification.js';
-export { JsonProtocol, cloneJsonValue, API, createEngineAPI } from './protocol/index.js';
+export { JsonProtocol, cloneJsonValue } from './protocol/index.js';
+export { API, createEngineAPI } from './api/EngineAPI.js';
 export { verifyPassword } from './modules/password/verify.js';
 
 
