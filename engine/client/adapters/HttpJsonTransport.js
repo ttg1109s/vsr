@@ -18,6 +18,7 @@ export class HttpJsonTransport {
     this.connectionGeneration = 0;
     this.closed = false;
     this.sessionPromise = null;
+    this.pendingConnectFail = null;
   }
 
   requestHeaders(extra = {}) {
@@ -39,7 +40,10 @@ export class HttpJsonTransport {
     const source = this.eventSource;
     this.eventSource = null;
     this.readyPromise = null;
+    const failPending = this.pendingConnectFail;
+    this.pendingConnectFail = null;
     try { source?.close(); } catch {}
+    failPending?.(this.classifyError(new Error('Engine event stream connection was interrupted.'), 'not-sent', 'SSE_CONNECT_INTERRUPTED'));
   }
 
   notifyListeners(message) {
@@ -82,8 +86,10 @@ export class HttpJsonTransport {
       const fail = error => {
         if (settled) return;
         settled = true;
+        if (this.pendingConnectFail === fail) this.pendingConnectFail = null;
         reject(error);
       };
+      this.pendingConnectFail = fail;
       try {
         source = factory(`${this.baseUrl}/events`, { withCredentials: this.credentials === 'include' });
       } catch (error) {
@@ -95,6 +101,7 @@ export class HttpJsonTransport {
         if (generation !== this.connectionGeneration || source !== this.eventSource) return;
         opened = true;
         settled = true;
+        if (this.pendingConnectFail === fail) this.pendingConnectFail = null;
         resolve();
       };
       source.onmessage = event => {
@@ -130,12 +137,14 @@ export class HttpJsonTransport {
     catch (error) { throw this.classifyError(error, 'not-sent', 'HEALTH_CHECK_FAILED'); }
     if (!health.ok) throw this.classifyError(new Error(`Engine service unavailable (${health.status}).`), 'not-sent', 'SERVICE_UNAVAILABLE');
     await this.establishSession();
+    if (this.closed) throw this.classifyError(new Error('JSON transport is closed.'), 'not-sent', 'TRANSPORT_CLOSED');
     try {
       await this.connect();
     } catch (error) {
       if (!error.outcome) error.outcome = 'not-sent';
       throw error;
     }
+    if (this.closed) throw this.classifyError(new Error('JSON transport is closed.'), 'not-sent', 'TRANSPORT_CLOSED');
     let response;
     try {
       response = await fetch(`${this.baseUrl}/command`, {
