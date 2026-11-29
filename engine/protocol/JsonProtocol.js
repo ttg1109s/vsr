@@ -703,7 +703,7 @@ export const RIGID_BODY_CHECKPOINT_FORMAT='vsr.rigidbody-world.checkpoint';
 export const RIGID_BODY_CHECKPOINT_VERSION=2;
 export const RIGID_BODY_CHECKPOINT_PHYSICS_VERSION='3d-native-constrained-v2';
 export function serializeRigidBodyCheckpoint(data={}) {
- return structuredClone({format:RIGID_BODY_CHECKPOINT_FORMAT,version:RIGID_BODY_CHECKPOINT_VERSION,physicsVersion:RIGID_BODY_CHECKPOINT_PHYSICS_VERSION,...data});
+ return structuredClone({...data,format:RIGID_BODY_CHECKPOINT_FORMAT,version:RIGID_BODY_CHECKPOINT_VERSION,physicsVersion:RIGID_BODY_CHECKPOINT_PHYSICS_VERSION});
 }
 export function validateRigidBodyCheckpoint(cp) {
  if(!cp||typeof cp!=='object'||![1,2].includes(cp.version)||!Array.isArray(cp.bodies)||!Number.isFinite(cp.t)||!Number.isSafeInteger(cp.tick)||cp.tick<0||!Array.isArray(cp.pending||[])||!Number.isSafeInteger(cp.sequence??0)||(cp.sequence??0)<0)throw new TypeError('Invalid checkpoint');
@@ -713,4 +713,12 @@ export function validateRigidBodyCheckpoint(cp) {
 }
 export function serializeSpriteFailureSnapshot(data={}) {
  return {format:'vsr.sprite.failure-snapshot.v1',...cloneJsonValue(data)};
+}
+
+export function serializeDurableOperationRecord({key,status,result,completedAt}={}) {
+ if(typeof key!=='string'||!key||status!=='completed'||!Number.isFinite(completedAt))throw new TypeError('Invalid durable operation record.');
+ return {key,status,result,completedAt};
+}
+export function validateDurableOperationRecord(record) {
+ return !!record&&record.status==='completed'&&typeof record.key==='string'&&record.key.length>0&&Number.isFinite(record.completedAt);
 }
