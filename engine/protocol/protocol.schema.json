@@ -1538,12 +1538,12 @@
           "exclusiveMinimum": 0
         },
         "requestedTarget": {
-          "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+          "$ref": "#/$defs/spriteTrajectoryVector3"
         },
         "initialTrajectory": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/spriteTrajectory/definitions/segment"
+            "$ref": "#/$defs/spriteTrajectorySegment"
           }
         },
         "trajectories": {
@@ -1551,14 +1551,14 @@
           "additionalProperties": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/spriteTrajectory/definitions/segment"
+              "$ref": "#/$defs/spriteTrajectorySegment"
             }
           }
         },
         "finalPositions": {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+            "$ref": "#/$defs/spriteTrajectoryVector3"
           }
         },
         "impacts": {
@@ -1590,25 +1590,25 @@
                 "type": "string"
               },
               "contactA": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "contactB": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "normal": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "velocityBeforeA": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "velocityBeforeB": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "velocityAfterA": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "velocityAfterB": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "impulse": {
                 "type": "number"
@@ -1647,47 +1647,7 @@
           "minimum": 0
         },
         "motionLUT": {
-          "type": "object",
-          "required": [
-            "protocol",
-            "protocolVersion",
-            "kind",
-            "simulation",
-            "sampling",
-            "tracks",
-            "events",
-            "integrity"
-          ],
-          "properties": {
-            "protocol": {
-              "const": "vsr.sprite"
-            },
-            "protocolVersion": {
-              "const": 3
-            },
-            "kind": {
-              "const": "motion-lut"
-            },
-            "simulation": {
-              "type": "object"
-            },
-            "coordinateSystem": {
-              "type": "object"
-            },
-            "sampling": {
-              "type": "object"
-            },
-            "tracks": {
-              "type": "array"
-            },
-            "events": {
-              "type": "array"
-            },
-            "integrity": {
-              "type": "object"
-            }
-          },
-          "additionalProperties": true
+          "$ref": "#/$defs/spriteTrajectoryMotionLUT"
         },
         "transformTrajectory": {
           "type": "array",
@@ -1731,10 +1691,10 @@
             ],
             "properties": {
               "from": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "to": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "duration": {
                 "type": "number",
@@ -1744,7 +1704,7 @@
                 "type": "number"
               },
               "finalVelocity": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
+                "$ref": "#/$defs/spriteTrajectoryVector3"
               },
               "completion": {
                 "type": "string",
@@ -1758,7 +1718,7 @@
           }
         },
         "motionLifecycle": {
-          "$ref": "./sprite-motion-lifecycle-v4.schema.json"
+          "$ref": "#/$defs/spriteMotionLifecycleV4"
         },
         "finalStates": {
           "type": "object",
@@ -1864,84 +1824,6 @@
             },
             "additionalProperties": true
           }
-        }
-      },
-      "definitions": {
-        "vector3": {
-          "type": "array",
-          "minItems": 3,
-          "maxItems": 3,
-          "items": {
-            "type": "number"
-          }
-        },
-        "segment": {
-          "type": "object",
-          "required": [
-            "segmentId",
-            "type",
-            "startTime",
-            "endTime"
-          ],
-          "properties": {
-            "segmentId": {
-              "type": "string"
-            },
-            "type": {
-              "enum": [
-                "bezier",
-                "physics"
-              ]
-            },
-            "startTime": {
-              "type": "number"
-            },
-            "endTime": {
-              "type": "number"
-            },
-            "controlPoints": {
-              "type": "array",
-              "minItems": 4,
-              "maxItems": 4,
-              "items": {
-                "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
-              }
-            },
-            "easing": {
-              "type": "string"
-            },
-            "initialPosition": {
-              "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
-            },
-            "initialVelocity": {
-              "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
-            },
-            "acceleration": {
-              "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
-            },
-            "duration": {
-              "type": "number",
-              "minimum": 0
-            },
-            "finalPosition": {
-              "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
-            },
-            "finalVelocity": {
-              "$ref": "#/$defs/spriteTrajectory/definitions/vector3"
-            },
-            "linearDamping": {
-              "type": "number",
-              "minimum": 0
-            },
-            "completion": {
-              "type": "string",
-              "enum": [
-                "natural-equilibrium",
-                "non-terminating-dynamics"
-              ]
-            }
-          },
-          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -2058,16 +1940,16 @@
                 ]
               },
               "position": {
-                "$ref": "#/$defs/spriteSimulation/$defs/vec3"
+                "$ref": "#/$defs/spriteSimulationVector3"
               },
               "orientation": {
-                "$ref": "#/$defs/spriteSimulation/$defs/quat"
+                "$ref": "#/$defs/spriteSimulationQuaternion"
               },
               "velocity": {
-                "$ref": "#/$defs/spriteSimulation/$defs/vec3"
+                "$ref": "#/$defs/spriteSimulationVector3"
               },
               "angularVelocity": {
-                "$ref": "#/$defs/spriteSimulation/$defs/vec3"
+                "$ref": "#/$defs/spriteSimulationVector3"
               },
               "awake": {
                 "type": "boolean"
@@ -2107,28 +1989,789 @@
           "const": "simulation"
         }
       },
-      "$defs": {
-        "vec3": {
+      "additionalProperties": false
+    },
+    "spriteMotionLifecycleV4": {
+      "title": "VSR Authoritative Motion Lifecycle Protocol v4",
+      "type": "object",
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "kind",
+        "lifecycleId",
+        "status",
+        "terminalReason",
+        "interval",
+        "stateAtStart",
+        "stateAtEnd",
+        "phases",
+        "canonicalMotionLUT",
+        "metadata"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "vsr.sprite"
+        },
+        "protocolVersion": {
+          "const": 4
+        },
+        "kind": {
+          "const": "motion-lifecycle"
+        },
+        "lifecycleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "terminal",
+            "running",
+            "interrupted",
+            "cancelled",
+            "failed"
+          ]
+        },
+        "terminalReason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interval": {
+          "type": "object",
+          "required": [
+            "startTime",
+            "endTime"
+          ],
+          "properties": {
+            "startTime": {
+              "type": "number"
+            },
+            "endTime": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "stateAtStart": {
+          "$ref": "#/$defs/motionLifecycleState"
+        },
+        "stateAtEnd": {
+          "$ref": "#/$defs/motionLifecycleState"
+        },
+        "phases": {
           "type": "array",
-          "minItems": 3,
-          "maxItems": 3,
           "items": {
-            "type": "number"
+            "$ref": "#/$defs/motionLifecyclePhaseResult"
           }
         },
-        "quat": {
+        "canonicalMotionLUT": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "protocol",
+                "protocolVersion",
+                "kind",
+                "simulation",
+                "tracks",
+                "events",
+                "integrity"
+              ],
+              "properties": {
+                "protocol": {
+                  "const": "vsr.sprite"
+                },
+                "protocolVersion": {
+                  "const": 3
+                },
+                "kind": {
+                  "const": "motion-lut"
+                }
+              },
+              "additionalProperties": true
+            }
+          ]
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "bodyId",
+              "lifecycleId",
+              "role",
+              "stateAtStart",
+              "stateAtEnd",
+              "phaseIds",
+              "terminalReason"
+            ],
+            "properties": {
+              "bodyId": {
+                "type": "string"
+              },
+              "lifecycleId": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "primary",
+                  "affected"
+                ]
+              },
+              "stateAtStart": {
+                "$ref": "#/$defs/motionLifecycleState"
+              },
+              "stateAtEnd": {
+                "$ref": "#/$defs/motionLifecycleState"
+              },
+              "phaseIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "terminalReason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "spriteTrajectoryVector3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "spriteTrajectorySegment": {
+      "type": "object",
+      "required": [
+        "segmentId",
+        "type",
+        "startTime",
+        "endTime"
+      ],
+      "properties": {
+        "segmentId": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "bezier",
+            "physics"
+          ]
+        },
+        "startTime": {
+          "type": "number"
+        },
+        "endTime": {
+          "type": "number"
+        },
+        "controlPoints": {
           "type": "array",
           "minItems": 4,
           "maxItems": 4,
           "items": {
-            "type": "number"
+            "$ref": "#/$defs/spriteTrajectoryVector3"
           }
+        },
+        "easing": {
+          "type": "string"
+        },
+        "initialPosition": {
+          "$ref": "#/$defs/spriteTrajectoryVector3"
+        },
+        "initialVelocity": {
+          "$ref": "#/$defs/spriteTrajectoryVector3"
+        },
+        "acceleration": {
+          "$ref": "#/$defs/spriteTrajectoryVector3"
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0
+        },
+        "finalPosition": {
+          "$ref": "#/$defs/spriteTrajectoryVector3"
+        },
+        "finalVelocity": {
+          "$ref": "#/$defs/spriteTrajectoryVector3"
+        },
+        "linearDamping": {
+          "type": "number",
+          "minimum": 0
+        },
+        "completion": {
+          "type": "string",
+          "enum": [
+            "natural-equilibrium",
+            "non-terminating-dynamics"
+          ]
         }
       },
       "additionalProperties": false
     },
-    "spriteMotionLifecycleV4": {
-      "$ref": "./sprite-motion-lifecycle-v4.schema.json"
+    "spriteSimulationVector3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "spriteSimulationQuaternion": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "number"
+      }
+    },
+    "motionLUTV3": {
+      "title": "VSR Sprite Motion LUT Protocol v3",
+      "type": "object",
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "kind",
+        "simulation",
+        "coordinateSystem",
+        "sampling",
+        "tracks",
+        "events",
+        "integrity"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "vsr.sprite"
+        },
+        "protocolVersion": {
+          "const": 3
+        },
+        "kind": {
+          "const": "motion-lut"
+        },
+        "simulation": {
+          "type": "object",
+          "required": [
+            "simulationId",
+            "startTime",
+            "endTime",
+            "completion"
+          ],
+          "properties": {
+            "simulationId": {
+              "type": "string"
+            },
+            "startTime": {
+              "type": "number"
+            },
+            "endTime": {
+              "type": "number"
+            },
+            "completion": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": true
+        },
+        "coordinateSystem": {
+          "type": "object"
+        },
+        "sampling": {
+          "type": "object",
+          "required": [
+            "mode",
+            "interpolation"
+          ]
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "bodyId",
+              "samples"
+            ],
+            "properties": {
+              "bodyId": {
+                "type": "string"
+              },
+              "samples": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "t",
+                    "p",
+                    "q",
+                    "w",
+                    "s"
+                  ],
+                  "properties": {
+                    "t": {
+                      "type": "number"
+                    },
+                    "p": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "v": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "q": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "w": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "s": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "integrity": {
+          "type": "object",
+          "required": [
+            "authoritative",
+            "complete"
+          ],
+          "properties": {
+            "authoritative": {
+              "type": "boolean"
+            },
+            "complete": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "motionLifecycleState": {
+      "type": "object",
+      "required": [
+        "simulationTime",
+        "state"
+      ],
+      "properties": {
+        "simulationTime": {
+          "type": "number"
+        },
+        "state": {
+          "type": "object",
+          "required": [
+            "position",
+            "velocity",
+            "orientation",
+            "angularVelocity",
+            "scale"
+          ],
+          "properties": {
+            "position": {
+              "$ref": "#/$defs/motionLifecycleVector3"
+            },
+            "velocity": {
+              "$ref": "#/$defs/motionLifecycleVector3"
+            },
+            "orientation": {
+              "$ref": "#/$defs/motionLifecycleQuaternion"
+            },
+            "angularVelocity": {
+              "$ref": "#/$defs/motionLifecycleVector3"
+            },
+            "scale": {
+              "$ref": "#/$defs/motionLifecycleVector3"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "motionLifecyclePhaseResult": {
+      "type": "object",
+      "required": [
+        "phaseId",
+        "phaseType",
+        "status",
+        "interval",
+        "stateAtStart",
+        "stateAtEnd",
+        "events",
+        "terminal",
+        "continuation"
+      ],
+      "properties": {
+        "phaseId": {
+          "type": "string"
+        },
+        "phaseType": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "interrupted",
+            "cancelled",
+            "failed",
+            "superseded"
+          ]
+        },
+        "interval": {
+          "type": "object",
+          "required": [
+            "startTime",
+            "endTime"
+          ],
+          "properties": {
+            "startTime": {
+              "type": "number"
+            },
+            "endTime": {
+              "type": "number"
+            }
+          }
+        },
+        "stateAtStart": {
+          "$ref": "#/$defs/motionLifecycleState"
+        },
+        "stateAtEnd": {
+          "$ref": "#/$defs/motionLifecycleState"
+        },
+        "trajectory": {
+          "type": "object"
+        },
+        "segments": {
+          "type": "array"
+        },
+        "events": {
+          "type": "array"
+        },
+        "terminal": {
+          "type": "object",
+          "required": [
+            "reason",
+            "physicallyResting",
+            "supported"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "physicallyResting": {
+              "type": "boolean"
+            },
+            "supported": {
+              "type": "boolean"
+            }
+          }
+        },
+        "continuation": {
+          "type": "object",
+          "required": [
+            "required"
+          ],
+          "properties": {
+            "required": {
+              "type": "boolean"
+            },
+            "nextPhaseType": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "policy": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "motionLifecycleVector3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "motionLifecycleQuaternion": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "number"
+      }
+    },
+    "spriteTrajectoryMotionLUT": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "kind",
+        "simulation",
+        "sampling",
+        "tracks",
+        "events",
+        "integrity"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "vsr.sprite"
+        },
+        "protocolVersion": {
+          "const": 3
+        },
+        "kind": {
+          "const": "motion-lut"
+        },
+        "simulation": {
+          "type": "object"
+        },
+        "coordinateSystem": {
+          "type": "object"
+        },
+        "sampling": {
+          "type": "object"
+        },
+        "tracks": {
+          "type": "array"
+        },
+        "events": {
+          "type": "array"
+        },
+        "integrity": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "spriteReplayV2": {
+      "type": "object",
+      "required": [
+        "simulationOptions",
+        "bodies",
+        "physicsByBody",
+        "startTime",
+        "trajectories",
+        "fingerprint",
+        "format",
+        "compatibility"
+      ],
+      "properties": {
+        "simulationOptions": {
+          "type": "object"
+        },
+        "bodies": {
+          "type": "object"
+        },
+        "physicsByBody": {
+          "type": "object"
+        },
+        "startTime": {
+          "type": "number"
+        },
+        "seed": {},
+        "trajectories": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "fingerprint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "const": "vsr.sprite.replay.v2"
+        },
+        "compatibility": {
+          "type": "object",
+          "required": [
+            "trajectorySchema",
+            "physicsModel"
+          ],
+          "properties": {
+            "trajectorySchema": {
+              "const": 1
+            },
+            "physicsModel": {
+              "const": "authoritative-sprite-v1"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true,
+      "title": "Sprite Replay Format v2"
+    },
+    "spriteReplay": {
+      "title": "Sprite Replay interchange contract",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/spriteReplayV2"
+        }
+      ]
+    },
+    "rigidBodyCheckpointV2": {
+      "title": "RigidBody World Checkpoint v2",
+      "type": "object",
+      "required": [
+        "version",
+        "bodies",
+        "t",
+        "tick"
+      ],
+      "properties": {
+        "format": {
+          "const": "vsr.rigidbody-world.checkpoint"
+        },
+        "version": {
+          "const": 2
+        },
+        "physicsVersion": {
+          "const": "3d-native-constrained-v2"
+        },
+        "bodies": {
+          "type": "array"
+        },
+        "t": {
+          "type": "number"
+        },
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "array"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "rigidBodyCheckpoint": {
+      "title": "RigidBody World Checkpoint contract",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/rigidBodyCheckpointV2"
+        }
+      ]
+    },
+    "spriteFailureSnapshot": {
+      "title": "Sprite Failure Snapshot v1",
+      "type": "object",
+      "required": [
+        "format"
+      ],
+      "properties": {
+        "format": {
+          "const": "vsr.sprite.failure-snapshot.v1"
+        }
+      },
+      "additionalProperties": true
+    },
+    "durableOperationRecord": {
+      "title": "Durable Operation Record",
+      "type": "object",
+      "required": [
+        "key",
+        "status",
+        "completedAt"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "const": "completed"
+        },
+        "completedAt": {
+          "type": "number"
+        },
+        "result": {}
+      },
+      "additionalProperties": true
     }
   }
 }
