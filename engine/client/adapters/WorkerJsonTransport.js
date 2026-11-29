@@ -19,7 +19,7 @@ export class WorkerJsonTransport {
       if (!message || typeof message !== 'object') return;
       if (message.type === 'event') {
         const json = JSON.stringify(message.message);
-        for (const listener of this.listeners) listener(json);
+        this.notifyListeners(json);
         return;
       }
       if (message.type === 'response') {
@@ -45,14 +45,18 @@ export class WorkerJsonTransport {
         pending.reject(error);
       }
       this.pending.clear();
-      for (const listener of this.listeners) {
-        listener(JSON.stringify({ type: 'transport.error', message: error.message, code: error.code, outcome: error.outcome }));
-      }
+      this.notifyListeners(JSON.stringify({ type: 'transport.error', message: error.message, code: error.code, outcome: error.outcome }));
     };
 
     this.worker.addEventListener('message', this.handleMessage);
     this.worker.addEventListener('error', this.handleError);
     this.worker.addEventListener('messageerror', this.handleError);
+  }
+
+  notifyListeners(message) {
+    for (const listener of [...this.listeners]) {
+      try { listener(message); } catch {}
+    }
   }
 
   subscribe(listener) {
