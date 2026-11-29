@@ -1,3 +1,6 @@
+import { normalizeSpriteProtocol, validateSpriteProtocol } from '../../protocol/JsonProtocol.js';
+import { validateSpriteMotionLifecycle } from './JsonClientMotion.js';
+
 /** Protocol event validation, cursor tracking, and event routing. */
 export class JsonClientProtocolEventProcessor {
   constructor(client){this.client=client;this.eventCursor=null;this.protocolEpoch=null;}
