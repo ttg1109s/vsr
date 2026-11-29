@@ -3,7 +3,7 @@ import { createUtils } from '../utils.js';
 import { SpriteSimulationCoordinator3D } from '../modules/sprite/SpriteSimulationCoordinator3D.js';
 export { JsonProtocol, cloneJsonValue } from './JsonProtocol.js';
 export { deterministicFingerprint, createSpriteReplay, validateSpriteReplay, compareSpriteReplayResults, SPRITE_REPLAY_FORMAT } from './JsonProtocol.js';
-export { serializeMotionLUTEnvelope, serializeRigidBodyCheckpoint, validateRigidBodyCheckpoint, RIGID_BODY_CHECKPOINT_FORMAT, RIGID_BODY_CHECKPOINT_VERSION, RIGID_BODY_CHECKPOINT_PHYSICS_VERSION, serializeSpriteFailureSnapshot } from './JsonProtocol.js';
+export { serializeMotionLUTEnvelope, serializeRigidBodyCheckpoint, validateRigidBodyCheckpoint, RIGID_BODY_CHECKPOINT_FORMAT, RIGID_BODY_CHECKPOINT_VERSION, RIGID_BODY_CHECKPOINT_PHYSICS_VERSION, serializeSpriteFailureSnapshot, serializeDurableOperationRecord, validateDurableOperationRecord } from './JsonProtocol.js';
 export { SPRITE_PROTOCOL, normalizeSpriteProtocol, validateSpriteProtocol, validateMotionLifecycleProtocol, serializeMotionLifecycle, serializeSpriteSimulation, serializeMotionLUT, validateMotionLUTProtocol, adaptSpriteTrajectory } from './JsonProtocol.js';
 export { normalizePhysicsWorldConfig, normalizeSpritePhysicsConfig, normalizeScenarioSpritePhysics } from '../modules/sprite/SpritePhysicsConfig.js';
 
