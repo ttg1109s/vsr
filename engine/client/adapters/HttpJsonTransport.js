@@ -172,10 +172,16 @@ export class HttpJsonTransport {
   async acknowledge(requestId, response = {}) {
     if (this.closed || typeof requestId !== 'string' || !requestId.trim()) return false;
     await this.establishSession();
-    const result = await fetch(`${this.baseUrl}/acknowledgment`, {
-      method: 'POST', headers: this.requestHeaders({ 'content-type': 'application/json' }),
-      credentials: this.credentials, body: JSON.stringify({ requestId, response })
-    });
+    if (this.closed) return false;
+    let result;
+    try {
+      result = await fetch(`${this.baseUrl}/acknowledgment`, {
+        method: 'POST', headers: this.requestHeaders({ 'content-type': 'application/json' }),
+        credentials: this.credentials, body: JSON.stringify({ requestId, response })
+      });
+    } catch (error) {
+      throw this.classifyError(error, 'unknown', 'ACKNOWLEDGMENT_FAILED');
+    }
     if (!result.ok) throw this.classifyError(new Error(`Engine acknowledgment failed (${result.status}).`), 'unknown', 'ACKNOWLEDGMENT_FAILED');
     const body = await result.json();
     return body.accepted === true;
@@ -191,6 +197,7 @@ export class HttpJsonTransport {
 
   async getDemoScenario() {
     await this.establishSession();
+    if (this.closed) throw this.classifyError(new Error('JSON transport is closed.'), 'not-sent', 'TRANSPORT_CLOSED');
     const response = await fetch(`${this.baseUrl}/demo-scenario`, { headers: this.requestHeaders(), credentials: this.credentials });
     if (!response.ok) throw this.classifyError(new Error(`Cannot load demo scenario (${response.status}).`), 'not-sent', 'DEMO_SCENARIO_UNAVAILABLE');
     return response.json();
