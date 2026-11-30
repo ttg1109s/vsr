@@ -30,13 +30,9 @@ function analyticTrajectoryBounds(trajectory, startTime, endTime) {
   return {min,max};
 }
 
-function buildBroadPhasePairs(ids, trajectories, bodies, startTime, endTime) {
+function buildBroadPhasePairs(ids, trajectories, bodies, startTime, endTime, cellSize) {
   // Analytic bounds for supported segment types; unknown/custom trajectories
   // deliberately fall back to all-pairs to preserve broad-phase conservatism.
-  // Use a robust median diameter so a single oversized body does not collapse spatial resolution for the whole world.
-  const diameters=ids.map(id=>Math.max(1,Number(bodies[id]?.radius||0)*2)).sort((a,b)=>a-b);
-  const medianDiameter=diameters.length?diameters[Math.floor((diameters.length-1)/2)]:16;
-  const cellSize=Math.max(16,medianDiameter);
   const buckets = new Map(), ranges = new Map(), fallback=[], boundsById=new Map();
   for (const id of ids) {
     const bounds=analyticTrajectoryBounds(trajectories.get(id),startTime,endTime);
@@ -44,10 +40,12 @@ function buildBroadPhasePairs(ids, trajectories, bodies, startTime, endTime) {
     boundsById.set(id,bounds);
     const radius=Math.max(0,Number(bodies[id]?.radius||0));
     const lo=bounds.min.map(v=>Math.floor((v-radius)/cellSize)),hi=bounds.max.map(v=>Math.floor((v+radius)/cellSize));
-    const cells=[];const cellCount=(hi[0]-lo[0]+1)*(hi[1]-lo[1]+1)*(hi[2]-lo[2]+1);
+    const cellCount=(hi[0]-lo[0]+1)*(hi[1]-lo[1]+1)*(hi[2]-lo[2]+1);
     if(cellCount>4096){ranges.set(id,null);continue;}
+    const cells=[];
     for(let x=lo[0];x<=hi[0];x++)for(let y=lo[1];y<=hi[1];y++)for(let z=lo[2];z<=hi[2];z++)cells.push(`${x},${y},${z}`);
-    ranges.set(id,cells);for(const key of cells){if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(id);}
+    ranges.set(id,cells);
+    for(const key of cells){let bucket=buckets.get(key);if(!bucket)buckets.set(key,bucket=[]);bucket.push(id);}
   }
   // IDs are sorted once by the caller. Keep pair ordering without allocating,
   // sorting, joining and then splitting a temporary two-element array.
@@ -59,15 +57,17 @@ function buildBroadPhasePairs(ids, trajectories, bodies, startTime, endTime) {
     if(!pairs.has(key))pairs.set(key,[first,second]);
   };
   for(const bucket of buckets.values())for(let i=0;i<bucket.length;i++)for(let j=i+1;j<bucket.length;j++)addPair(bucket[i],bucket[j]);
-  const oversized=[...ranges].filter(([,cells])=>cells===null).map(([id])=>id);
-  for(const id of [...oversized,...fallback])for(const other of ids)addPair(id,other);
+  for(const [id,cells] of ranges)if(cells===null)for(const other of ids)addPair(id,other);
+  for(const id of fallback)for(const other of ids)addPair(id,other);
   // Bucket co-membership is only a candidate. Reject non-overlapping analytic bounds before CCD.
-  return [...pairs.values()].filter(([a,b])=>{
+  const result=[];
+  for(const [a,b] of pairs.values()){
     const boundsA=boundsById.get(a),boundsB=boundsById.get(b);
-    if(!boundsA||!boundsB)return true;
+    if(!boundsA||!boundsB){result.push([a,b]);continue;}
     const ra=Math.max(0,Number(bodies[a]?.radius||0)),rb=Math.max(0,Number(bodies[b]?.radius||0));
-    return boundsA.min.every((v,k)=>v-ra<=boundsB.max[k]+rb&&boundsA.max[k]+ra>=boundsB.min[k]-rb);
-  });
+    if(boundsA.min.every((v,k)=>v-ra<=boundsB.max[k]+rb&&boundsA.max[k]+ra>=boundsB.min[k]-rb))result.push([a,b]);
+  }
+  return result;
 }
 
 /** Deterministic event-time collision coordinator for circle/sphere bodies. */
@@ -88,6 +88,9 @@ export class AuthoritativeSpriteSimulation {
     // This ID order is invariant for the simulation run; reuse it across
     // collision-event iterations instead of copying/sorting the Map keys.
     const ids=[...trajectories.keys()].sort();
+    const diameters=ids.map(id=>Math.max(1,Number(bodies[id]?.radius||0)*2)).sort((a,b)=>a-b);
+    const medianDiameter=diameters.length?diameters[Math.floor((diameters.length-1)/2)]:16;
+    const cellSize=Math.max(16,medianDiameter);
     const segments=new Map([...trajectories].map(([id,t])=>[id,t.segments?[...t.segments]:[t]]));
     const positions=new Map(); const velocities=new Map();
     const collisions=[]; const lastCollisionTimeByPair=new Map(); const lastCollisionNormalByPair=new Map(); const indeterminatePairs=[];
@@ -98,7 +101,7 @@ export class AuthoritativeSpriteSimulation {
     const profileStart=globalThis.performance?.now?.()??Date.now();
     while(true){
       let earliest=null;
-      const candidatePairs=buildBroadPhasePairs(ids,trajectories,bodies,cursor,endTime);
+      const candidatePairs=buildBroadPhasePairs(ids,trajectories,bodies,cursor,endTime,cellSize);
       profiler.iterations++;profiler.broadphasePairs+=candidatePairs.length;
       for(const [a,b] of candidatePairs){
         const key=a<b?`${a}|${b}`:`${b}|${a}`;
