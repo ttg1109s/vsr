@@ -1,6 +1,5 @@
 import { adaptSpriteTrajectory, validateMotionLifecycleProtocol } from '../protocol/JsonProtocol.js';
 import { getSpriteSimulationWorkerBackend } from './sprite/SpriteSimulationWorkerBackend.js';
-import { reviveSpriteTrajectory } from './sprite/SpriteSimulationWorkerEngine.js';
 // Runtime Sprite operations. Effect syntax is resolved in effect/Strategies.js.
 function poseLocation(value) { return Array.isArray(value?.location) ? value.location : Array.isArray(value) && Array.isArray(value[0]) ? value[0] : Array.isArray(value) ? value : null; }
 function poseTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
@@ -71,7 +70,7 @@ function rebaseSerializedSegments(segments,elapsed,windowEnd){
 }
 
 import { createBezierTrajectory, createPiecewiseBezierTrajectory, createLinearPhysicsSegment, AuthoritativeSpriteSimulation, FallingPhase, MotionLifecycle, normalizeMotionState, assertMotionStateContinuity, createMotionPhaseResult, finalizeMotionLifecycle } from './sprite/index.js';
-export function setSpriteProperty(engine, spriteId, prop, value, motionOverrides = null) {
+export async function setSpriteProperty(engine, spriteId, prop, value, motionOverrides = null) {
         const state = engine.api.engine.state;
         const definition = engine.src?.sprite?.[spriteId];
         if (!definition) throw new Error(`Unknown Sprite ID: ${spriteId}`);
