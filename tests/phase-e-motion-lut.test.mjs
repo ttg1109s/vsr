@@ -31,3 +31,17 @@ const adaptive=generateAdaptiveMotionSamples({sample:curved,startTime:0,endTime:
 assert(adaptive.length<=34,'optional refinement budget enforced');
 assert(adaptive.some(s=>s.t===.5),'mandatory event boundary preserved');
 console.log('Phase E Motion LUT adaptive sampling tests passed.');
+
+// Collision events remain in the event stream, but do not force one LUT knot per contact.
+const collisionCoordinator=new SpriteSimulationCoordinator3D({maxTicks:120,sampleEveryTicks:4,simulationId:'collision-compression-test',worldConfig:{fixedDt:1/120,gravity:[0,0,0],sleepDwell:0.25}});
+const collisionResult=collisionCoordinator.run({bodies:[
+ {id:'left',type:'dynamic',position:[-1.2,0,0],velocity:[2,0,0],radius:.5,restitution:1},
+ {id:'right',type:'dynamic',position:[1.2,0,0],velocity:[-2,0,0],radius:.5,restitution:1}
+]});
+const collisionEvents=collisionResult.events.filter(e=>e.type==='collision');
+assert(collisionEvents.length>0,'fixture should produce collision events');
+assert(collisionResult.motionLUT.events.some(e=>e.type==='collision'),'collision events remain preserved in LUT metadata');
+for(const track of collisionResult.motionLUT.tracks){
+ const mandatoryCollisionTimes=collisionEvents.map(e=>e.time??e.t).filter(t=>track.samples.some(s=>s.t===t));
+ assert(mandatoryCollisionTimes.length<collisionEvents.length,'collision times are no longer all mandatory LUT knots');
+}
