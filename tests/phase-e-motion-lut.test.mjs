@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { generateAdaptiveMotionSamples, sampleMotionTrack } from '../engine/modules/sprite/MotionLUT.js';
+
+const sample=t=>({p:[t*t,Math.sin(t),0],v:[2*t,Math.cos(t),0],q:[Math.cos(t/2),0,0,Math.sin(t/2)],w:[0,0,1],s:[1+t*.1,1,1]});
+const boundaries=[0.25,0.5,0.75];
+const samples=generateAdaptiveMotionSamples({sample,startTime:0,endTime:1,boundaries,positionTolerance:1e-4,velocityTolerance:1e-3,scaleTolerance:1e-5,rotationTolerance:1e-3,maxSamples:1000});
+assert.deepEqual(boundaries.every(t=>samples.some(s=>s.t===t)),true,'mandatory boundaries retained exactly');
+assert.equal(samples[0].t,0);assert.equal(samples.at(-1).t,1);
+assert(samples.length>5,'curved trajectory should refine beyond mandatory points');
+for(let i=1;i<samples.length;i++)assert(samples[i].t>samples[i-1].t,'timestamps strictly increase');
+
+// Mandatory points take priority over the optional refinement budget.
+const manyBoundaries=Array.from({length:12},(_,i)=>i/13);
+const budgeted=generateAdaptiveMotionSamples({sample,startTime:0,endTime:1,boundaries:manyBoundaries,maxSamples:4});
+assert(manyBoundaries.every(t=>budgeted.some(s=>s.t===t)),'budget cannot discard required boundaries');
+assert(budgeted.length<=manyBoundaries.length+2,'optional refinement remains budget bounded');
+
+// Adaptive output is consumable by the canonical track sampler.
+const track={samples};
+for(const t of [0.125,0.375,0.625,0.875]){
+ const value=sampleMotionTrack(track,t,{interpolation:'linear'});
+ assert(value.p.every(Number.isFinite));assert(value.q.every(Number.isFinite));
+}
+assert.throws(()=>generateAdaptiveMotionSamples({sample,startTime:1,endTime:0}),/Invalid adaptive sampling configuration/);
+assert.throws(()=>generateAdaptiveMotionSamples({sample,startTime:0,endTime:1,maxSamples:1}),/Invalid adaptive sampling configuration/);
+console.log('Phase E Motion LUT adaptive sampling tests passed.');
