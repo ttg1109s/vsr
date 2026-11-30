@@ -1,9 +1,23 @@
 # Persistent Sprite simulation Worker
 
-The Sprite impact solver uses one persistent module Worker per engine instance when Workers are supported. Physics inputs are structured-clone-safe DTOs; simulation and collision resolution remain authoritative in the Worker. Rendering, DOM access, input, lifecycle composition and presentation publication remain on the main thread.
+The Sprite impact path uses one reusable module Worker per engine instance. Both Worker execution and synchronous fallback invoke the same `AuthoritativeSpriteSimulation` implementation; the Worker module owns transport only. Rendering, DOM access, input, lifecycle composition, Sprite state mutation, and presentation publication stay on the main thread.
 
-The message protocol includes request, frame and simulation-version identifiers. Calls are queued in submission order, and stale responses are rejected. Worker creation/runtime/message failures use the synchronous authoritative solver. Dispose the backend through `disposeSpriteSimulationWorker(engine)` when the owning engine is torn down.
+## Protocol and lifecycle
 
-Only built-in Bezier and physics trajectory segments are serialized. Custom trajectory callbacks must not be sent to the Worker; add a DTO encoding and parity test before adding another trajectory type. Structured clone is the initial transport; transferable buffers should be considered only after profiling.
+Protocol version 1 carries structured-clone-safe physics DTOs and request, frame, and simulation-version identifiers. Calls are serialized in submission order. A response is accepted only when all identifiers match the pending request. Engine reset invalidates the backend generation, terminates the current Worker, and rejects pending and queued requests from the old generation. Final disposal does the same and prevents reuse.
 
-This moves CPU work off the UI thread but does not reduce total simulation complexity or CPU work. Browser benchmark results are not included because no browser runtime is available in this repository connector session.
+Worker construction and structured-clone preparation failures use synchronous execution. A synchronous `postMessage` failure and a Worker-reported simulation error fall back to the shared solver for that request. Runtime errors, `messageerror`, protocol mismatches, stale identifiers, and malformed results reject outstanding work instead of publishing potentially stale state. The Sprite integration checks the engine lifecycle generation again after awaiting the simulation and before applying the result.
+
+## DTO boundary
+
+Only built-in Bezier, Bezier-chain (expanded into Bezier segments), and physics trajectory segments are transported. Inputs contain body physics/collision properties and trajectories, never Sprite instances, DOM values, callbacks, or engine objects. Unsupported/custom trajectory types deliberately run through the synchronous shared solver.
+
+## Validation and performance
+
+The test suite covers DTO round trips, real moving-vs-static collision parity, physics-enabled collision resolution, Worker reuse/order, stale response rejection, reset/disposal, and failure paths. Run the tests with:
+
+```sh
+node --test tests/sprite-simulation-worker.test.js
+```
+
+A browser benchmark has not been run in this repository execution environment. No claim is made about frame-time or total-latency improvement without measured browser results. Moving the authoritative CPU work off the main thread reduces synchronous UI-thread blocking when the Worker path is active; it does not reduce total simulation complexity or total CPU work. Measure baseline and Worker variants at 2, 10, 25, and 50 Sprites under both normal and collision-heavy workloads in a browser, recording main-thread blocking, end-to-end latency, Worker execution, structured-clone/message overhead, frame time/dropped frames, and CPU utilization where available.
