@@ -29,7 +29,7 @@ Worker results also expose a `profiler.workerTransport` breakdown with serializa
 
 ## Browser baseline harness
 
-Open `tests/browser/sprite-performance-benchmark.html` in a browser served from the repository. It compares synchronous and persistent Worker paths using deterministic scenario presets and downloads a JSON report. It includes 2-Sprite sparse, 10/25/50 normal, 10/25/50 dense, 50 static-heavy, 50 long trajectory, 50 mixed collider, high-speed, and impact-chain scenarios. The report includes warm-up/repetition settings, median/P95/P99 latency, solver stages, candidate/CCD/event counters, DTO bytes, frame-time percentile estimates, and Long Task entries where supported.
+Open `tests/browser/sprite-performance-benchmark.html` in a browser served from the repository. It compares synchronous and persistent Worker paths using deterministic scenario presets and downloads a JSON report. It includes 2-Sprite sparse, 10/25/50 normal, 10/25/50 dense, 50 static-heavy, 50 long trajectory, 50 mixed collider, high-speed, and impact-chain scenarios. The report includes warm-up/repetition settings, median/P95/P99 latency, solver stages, candidate/CCD/event counters, DTO bytes, frame-time percentile estimates, estimated dropped frames, Long Task entries, Event Timing data (processing delay/duration) where supported, and periodic JS heap snapshots where the browser exposes them. CPU utilization is not exposed consistently; record externally and run CPU-throttled scenarios.
 
 For meaningful baseline: use the same browser/version and machine, warm up, run enough repetitions, record constrained-CPU results, and avoid comparing runs with different environment settings. This harness is manual and does not claim CI/browser validation.
 
