@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { buildSweptBroadphasePairs, createIncrementalBroadphase } from '../engine/modules/sprite/Broadphase3D.js';
+
+const pairSet = pairs => pairs.map(([a,b]) => `${a}\0${b}`).sort();
+const expectParity = (index, bodies, dt, label) => {
+  const actual = index.getPairs();
+  const reference = buildSweptBroadphasePairs(bodies, { dt, orderedBodyIds:[...bodies.keys()].sort() });
+  assert.deepEqual(pairSet(actual), pairSet(reference), label);
+};
+
+function body(id, x, {
+  type='dynamic', velocity=[0,0,0], awake=true, collisionEnabled=true,
+  collider={type:'sphere',radius:1,offset:[0,0,0]}, ccd=false, physicalStateSampler=null
+}={}) {
+  return {id,type,position:[x,0,0],velocity,orientation:[1,0,0,0],angularVelocity:[0,0,0],
+    awake,collisionEnabled,collider,ccd,physicalStateSampler};
+}
+
+const bodies = new Map([
+  ['a',body('a',0,{velocity:[1,0,0]})],
+  ['b',body('b',1.5,{velocity:[-1,0,0]})],
+  ['c',body('c',10,{type:'static',awake:false})],
+  ['d',body('d',20,{type:'kinematic',velocity:[0.25,0,0]})],
+  ['e',body('e',40,{collider:{type:'box',halfExtents:[2,1,1],offset:[0,0,0]}})],
+  ['f',body('f',50,{collider:{type:'plane',normal:[0,1,0],offset:0}})],
+  ['g',body('g',60,{physicalStateSampler:()=>({position:[60,0,0]})})],
+  ['h',body('h',70,{collider:{type:'sphere',radius:100,offset:[0,0,0]}})]
+]);
+
+const dt=1;
+const index=createIncrementalBroadphase(bodies,{dt,cellSize:4,maxCellsPerBody:128});
+expectParity(index,bodies,dt,'initial parity');
+
+for(let step=0;step<25;step++){
+  const id=['a','b','d','e'][step%4];
+  const b=bodies.get(id);
+  b.position[0]+=(step%2?2.75:-3.5);
+  b.velocity[0]+=(step%3===0?0.2:-0.1);
+  index.invalidate([id]);
+  expectParity(index,bodies,dt,`movement/velocity invalidation ${step}`);
+}
+
+bodies.get('a').collisionEnabled=false;
+index.invalidate(['a']);
+expectParity(index,bodies,dt,'collisionEnabled change');
+bodies.get('a').collisionEnabled=true;
+bodies.get('c').type='dynamic';
+bodies.get('c').awake=true;
+index.invalidate(['a','c']);
+expectParity(index,bodies,dt,'collision type/filter changes');
+
+const added=body('new-body',2.25,{velocity:[0.5,0,0]});
+index.addBody(added);
+expectParity(index,bodies,dt,'addBody lifecycle');
+index.removeBody('new-body');
+expectParity(index,bodies,dt,'removeBody lifecycle');
+
+const changedDt=0.35;
+const horizonPairs=index.update({dt:changedDt});
+assert.deepEqual(pairSet(horizonPairs),pairSet(buildSweptBroadphasePairs(bodies,{dt:changedDt,orderedBodyIds:[...bodies.keys()].sort()})),'changed dt rebuild parity');
+expectParity(index,bodies,changedDt,'dt rebuild state parity');
+
+index.invalidate(['a','b']);
+expectParity(index,bodies,changedDt,'local update after dt rebuild');
+
+console.log('Phase C broadphase parity tests passed.');
