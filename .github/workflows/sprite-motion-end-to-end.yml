@@ -18,7 +18,13 @@ jobs:
         with:
           node-version: '22'
       - name: Run end-to-end benchmark
-        run: node benchmarks/sprite-motion-end-to-end.mjs
+        run: node benchmarks/sprite-motion-end-to-end.mjs | tee sprite-motion-benchmark.json
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sprite-motion-e2e-benchmark
+          path: sprite-motion-benchmark.json
+          retention-days: 30
       - name: Run Sprite Motion regression tests
         run: |
           node tests/phase-e-motion-lut.test.mjs
