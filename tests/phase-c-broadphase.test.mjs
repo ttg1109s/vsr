@@ -109,4 +109,25 @@ for(let step=0;step<80;step++){
  expectParity(randomIndex,randomBodies,0.75,`seeded random update ${step}`);
 }
 
+
+const benchmarkBodies=new Map();
+for(let i=0;i<240;i++){
+ const id='bench'+String(i).padStart(3,'0');
+ benchmarkBodies.set(id,body(id,(i%20)*6+Math.floor(i/20)*0.2,{velocity:[0.1,0,0],collider:{type:'sphere',radius:0.8,offset:[0,0,0]}}));
+}
+const benchmarkIndex=createIncrementalBroadphase(benchmarkBodies,{dt:1,cellSize:4,maxCellsPerBody:256});
+const benchmarkRounds=40,benchmarkTarget=benchmarkBodies.get('bench000');
+let fullMs=0,incrementalMs=0;
+for(let i=0;i<benchmarkRounds;i++){
+ benchmarkTarget.position[0]+=0.05;
+ let start=performance.now();
+ buildSweptBroadphasePairs(benchmarkBodies,{dt:1,cellSize:4,maxCellsPerBody:256,orderedBodyIds:[...benchmarkBodies.keys()].sort()});
+ fullMs+=performance.now()-start;
+ start=performance.now();
+ benchmarkIndex.invalidate(['bench000']);
+ incrementalMs+=performance.now()-start;
+}
+expectParity(benchmarkIndex,benchmarkBodies,1,'benchmark scene final parity');
+console.log(`Broadphase microbenchmark (${benchmarkBodies.size} bodies, ${benchmarkRounds} updates): full rebuild ${fullMs.toFixed(2)}ms; incremental single-body invalidation ${incrementalMs.toFixed(2)}ms; ratio ${(fullMs/Math.max(incrementalMs,0.001)).toFixed(2)}x. No performance threshold is asserted.`);
+
 console.log('Phase C broadphase parity tests passed.');
