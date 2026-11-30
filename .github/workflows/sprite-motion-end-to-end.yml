@@ -7,6 +7,12 @@ on:
       - 'engine/protocol/**'
       - 'benchmarks/sprite-motion-end-to-end.mjs'
       - '.github/workflows/sprite-motion-end-to-end.yml'
+  pull_request:
+    paths:
+      - 'engine/modules/sprite/**'
+      - 'engine/protocol/**'
+      - 'benchmarks/sprite-motion-end-to-end.mjs'
+      - '.github/workflows/sprite-motion-end-to-end.yml'
   workflow_dispatch:
 jobs:
   benchmark:
@@ -17,13 +23,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Run end-to-end benchmark
-        run: set -o pipefail; node benchmarks/sprite-motion-end-to-end.mjs | tee sprite-motion-benchmark.json
-      - name: Upload benchmark report
+      - name: Benchmark base revision (same runner)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
+        run: |
+          git fetch origin main
+          BASE_REF="${BASE_SHA:-origin/main}"
+          git worktree add /tmp/vsr-baseline "$BASE_REF"
+          cd /tmp/vsr-baseline
+          set -o pipefail
+          node benchmarks/sprite-motion-end-to-end.mjs | tee "$GITHUB_WORKSPACE/sprite-motion-benchmark-baseline.json"
+      - name: Benchmark optimized revision
+        run: set -o pipefail; node benchmarks/sprite-motion-end-to-end.mjs | tee sprite-motion-benchmark-optimized.json
+      - name: Upload paired benchmark reports
         uses: actions/upload-artifact@v4
         with:
-          name: sprite-motion-e2e-benchmark
-          path: sprite-motion-benchmark.json
+          name: sprite-motion-e2e-comparison
+          path: |
+            sprite-motion-benchmark-baseline.json
+            sprite-motion-benchmark-optimized.json
           retention-days: 30
       - name: Run Sprite Motion regression tests
         run: |
