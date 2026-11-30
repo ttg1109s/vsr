@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Phase G browser acceptance</title><script type="module">
+import { generateAdaptiveMotionSamples, sampleMotionTrack } from '../../engine/modules/sprite/MotionLUT.js';
+import { serializeMotionLUT, validateMotionLUTProtocol } from '../../engine/protocol/JsonProtocol.js';
+const source=t=>({p:[t*t,Math.sin(4*t),0],v:[2*t,4*Math.cos(4*t),0],q:[Math.cos(t/2),0,0,Math.sin(t/2)],w:[0,0,1],s:[1,1,1]});
+const samples=generateAdaptiveMotionSamples({sample:source,startTime:0,endTime:1,boundaries:[.25,.5,.75],positionTolerance:1e-3,velocityTolerance:1e-2,scaleTolerance:1e-3,rotationTolerance:1e-3,maxSamples:128,interpolation:'hermite'});
+const lut=serializeMotionLUT({simulationId:'browser-acceptance',startTime:0,endTime:1,sampling:{mode:'adaptive',interpolation:'hermite'},tracks:[{bodyId:'test',samples}],events:[],completion:{status:'completed'}});
+validateMotionLUTProtocol(lut);
+const sampled=sampleMotionTrack(lut.tracks[0],.5,{interpolation:'hermite'});
+if(!Number.isFinite(sampled.p[0])||samples.length<5||!samples.some(s=>s.t===.5))throw new Error('Phase G browser acceptance failed');
+document.body.dataset.status='pass';document.body.textContent='PASS: adaptive LUT sampling, mandatory boundaries, protocol serialization, and browser import';
+</script>
