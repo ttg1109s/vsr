@@ -6161,7 +6161,6 @@
               },
               "field": {
                 "enum": [
-                  "active",
                   "x",
                   "y",
                   "z",
@@ -6301,37 +6300,6 @@
                     "required": [
                       "field"
                     ]
-                  }
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "property": {
-                      "const": "state"
-                    }
-                  },
-                  "required": [
-                    "property"
-                  ]
-                },
-                "then": {
-                  "required": [
-                    "field"
-                  ],
-                  "properties": {
-                    "field": {
-                      "const": "active"
-                    },
-                    "value": {
-                      "type": "string"
-                    },
-                    "op": {
-                      "enum": [
-                        "==",
-                        "!="
-                      ]
-                    }
                   }
                 }
               }
