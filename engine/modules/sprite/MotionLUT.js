@@ -54,11 +54,11 @@ export function generateAdaptiveMotionSamples({
  const refine=(a,b,depth=0)=>{
    if(refinementBudget.remaining<=0||b-a<=minInterval||depth>40)return;
    const m=(a+b)/2;if(cache.has(m))return;
-   const A=get(a),B=get(b),M=get(m),approx=interpolationApprox(A,B,m,interpolation);
+   refinementBudget.remaining--;const A=get(a),B=get(b),M=get(m),approx=interpolationApprox(A,B,m,interpolation);
    const ep=distance(M.p,approx.p),ev=M.v&&approx.v?distance(M.v,approx.v):0,
      es=distance(M.s,lerp(A.s,B.s,.5)),er=qAngle(M.q, normQuat(lerp(A.q,B.q,.5)));
    if(ep<=positionTolerance&&(velocityTolerance<=0||ev<=velocityTolerance)&&es<=scaleTolerance&&er<=rotationTolerance)return;
-   refinementBudget.remaining--;refine(a,m,depth+1);refine(m,b,depth+1);
+   refine(a,m,depth+1);refine(m,b,depth+1);
  };
  for(let i=1;i<mandatory.length;i++)refine(mandatory[i-1],mandatory[i]);
  return [...cache.values()].sort((a,b)=>a.t-b.t);
