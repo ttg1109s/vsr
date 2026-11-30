@@ -8,4 +8,4 @@ const measure=fn=>{const start=performance.now();for(let i=0;i<iterations;i++)fn
 const structured=measure(()=>structuredClone(input));
 const dto=measure(()=>serializeSpriteSimulationInput(input));
 const serialized=serializeSpriteSimulationInput(input);
-console.log(JSON.stringify({benchmark:'phase-f-worker-dto',iterations,structuredCloneMs:structured,serializeDtoMs:dto,sourceJsonBytes:Buffer.byteLength(JSON.stringify(input)),dtoJsonBytes:Buffer.byteLength(JSON.stringify(serialized)),note:'Diagnostic only; no performance threshold or optimization claim.'},null,2));
+console.log(JSON.stringify({benchmark:'phase-f-worker-dto',iterations,structuredCloneMs:structured,serializeDtoMs:dto,sourceJsonBytes:Buffer.byteLength(JSON.stringify({bodies,physicsByBody:input.physicsByBody,trajectories:[...trajectories].map(([id,s])=>[id,{segmentId:s.segmentId,type:s.type,startTime:s.startTime,endTime:s.endTime,duration:s.duration,initialPosition:s.initialPosition,initialVelocity:s.initialVelocity,acceleration:s.acceleration}])})),dtoJsonBytes:Buffer.byteLength(JSON.stringify(serialized)),note:'Diagnostic only; no performance threshold or optimization claim.'},null,2));
