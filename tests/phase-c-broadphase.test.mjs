@@ -5,7 +5,9 @@ const pairSet = pairs => pairs.map(([a,b]) => `${a}\0${b}`).sort();
 const expectParity = (index, bodies, dt, label) => {
   const actual = index.getPairs();
   const reference = buildSweptBroadphasePairs(bodies, { dt, orderedBodyIds:[...bodies.keys()].sort() });
-  const brute=bruteForceReference(bodies,dt);\n  assert.deepEqual(pairSet(actual), pairSet(reference), label+': incremental vs full rebuild');\n  assert.deepEqual(pairSet(reference), pairSet(brute), label+': full rebuild vs brute force');
+  const brute=bruteForceReference(bodies,dt);
+  assert.deepEqual(pairSet(actual), pairSet(reference), label+': incremental vs full rebuild');
+  assert.deepEqual(pairSet(reference), pairSet(brute), label+': full rebuild vs brute force');
 };
 
 function body(id, x, {
@@ -80,4 +82,5 @@ for(let step=0;step<80;step++){
  randomIndex.invalidate([id]);
  expectParity(randomIndex,randomBodies,0.75,`seeded random update ${step}`);
 }
-\nconsole.log('Phase C broadphase parity tests passed.');
+
+console.log('Phase C broadphase parity tests passed.');
