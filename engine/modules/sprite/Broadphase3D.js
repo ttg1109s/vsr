@@ -143,7 +143,8 @@ function createIncrementalState(bodies,options){
   collisionFlags:new Map(),bodyTypes:new Map()};
  for(const id of ids){const body=bodies.get(id);if(body)updateIncrementalBody(state,body,options.dt,options);}
  state.pairs.clear();
- for(const id of ids)addBodyPairsToIndex(state,id,options);
+ state.neighbors.clear();
+ for(const id of ids){state.neighbors.set(id,new Set());addBodyPairsToIndex(state,id,options);}
  for(const inner of state.pairs.values())for(const pair of inner.values()){
   state.neighbors.get(pair[0])?.add(pair[1]);
   state.neighbors.get(pair[1])?.add(pair[0]);
