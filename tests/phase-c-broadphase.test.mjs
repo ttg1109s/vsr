@@ -5,7 +5,7 @@ const pairSet = pairs => pairs.map(([a,b]) => `${a}\0${b}`).sort();
 const expectParity = (index, bodies, dt, label) => {
   const actual = index.getPairs();
   const reference = buildSweptBroadphasePairs(bodies, { dt, orderedBodyIds:[...bodies.keys()].sort() });
-  assert.deepEqual(pairSet(actual), pairSet(reference), label);
+  const brute=bruteForceReference(bodies,dt);\n  assert.deepEqual(pairSet(actual), pairSet(reference), label+': incremental vs full rebuild');\n  assert.deepEqual(pairSet(reference), pairSet(brute), label+': full rebuild vs brute force');
 };
 
 function body(id, x, {
@@ -63,4 +63,21 @@ expectParity(index,bodies,changedDt,'dt rebuild state parity');
 index.invalidate(['a','b']);
 expectParity(index,bodies,changedDt,'local update after dt rebuild');
 
-console.log('Phase C broadphase parity tests passed.');
+
+let seed=0x12345678;
+const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/0x100000000;};
+const randomBodies=new Map();
+for(let i=0;i<120;i++){
+ const id='r'+String(i).padStart(3,'0');
+ randomBodies.set(id,body(id,(random()-0.5)*160,{velocity:[(random()-0.5)*12,0,(random()-0.5)*6],collider:{type:'sphere',radius:0.3+random()*2,offset:[0,0,0]}}));
+}
+const randomIndex=createIncrementalBroadphase(randomBodies,{dt:0.75,cellSize:5,maxCellsPerBody:256});
+expectParity(randomIndex,randomBodies,0.75,'seeded random initial scene');
+for(let step=0;step<80;step++){
+ const id='r'+String(Math.floor(random()*120)).padStart(3,'0'),b=randomBodies.get(id);
+ b.position[0]+=(random()-0.5)*5;b.position[2]+=(random()-0.5)*4;
+ b.velocity[0]+=(random()-0.5)*2;b.velocity[2]+=(random()-0.5)*2;
+ randomIndex.invalidate([id]);
+ expectParity(randomIndex,randomBodies,0.75,`seeded random update ${step}`);
+}
+\nconsole.log('Phase C broadphase parity tests passed.');
