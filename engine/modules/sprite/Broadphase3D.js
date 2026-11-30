@@ -81,6 +81,7 @@ function sameBounds(a,b){
 }
 function updateIncrementalBody(state,body,dt,options){
  const id=body.id,old=state.bounds.get(id),oldRange=state.ranges.get(id);
+ if(!state.neighbors.has(id))state.neighbors.set(id,new Set());
  const oldFallback=state.fallback.has(id),oldOversized=state.oversized.has(id),oldPlane=state.planes.has(id);
  if(oldRange){
   for(let x=oldRange.lo[0];x<=oldRange.hi[0];x++)
@@ -140,6 +141,10 @@ function createIncrementalState(bodies,options){
  for(const id of ids){const body=bodies.get(id);if(body)updateIncrementalBody(state,body,options.dt,options);}
  state.pairs.clear();
  for(const id of ids)addBodyPairsToIndex(state,id,options);
+ for(const inner of state.pairs.values())for(const pair of inner.values()){
+  state.neighbors.get(pair[0])?.add(pair[1]);
+  state.neighbors.get(pair[1])?.add(pair[0]);
+ }
  return state;
 }
 /**
@@ -173,7 +178,9 @@ export function createIncrementalBroadphase(bodies,options={}){
        for(let y=range.lo[1];y<=range.hi[1];y++)
         for(let z=range.lo[2];z<=range.hi[2];z++)removeBucket(state.buckets,x+','+y+','+z,id);
       state.bounds.delete(id);state.ranges.delete(id);state.fallback.delete(id);state.planes.delete(id);
-      state.oversized.delete(id);state.bodyCells.delete(id);removeBodyPairs(state,id);state.neighbors.delete(id);
+      state.oversized.delete(id);state.bodyCells.delete(id);
+      for(const neighbor of state.neighbors.get(id)||EMPTY_SET)state.neighbors.get(neighbor)?.delete(id);
+      removeBodyPairs(state,id);state.neighbors.delete(id);
       state.ids=state.ids.filter(existing=>existing!==id);
      }
     }
