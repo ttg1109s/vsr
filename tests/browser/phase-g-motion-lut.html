@@ -5,7 +5,8 @@ const source=t=>({p:[t*t,Math.sin(4*t),0],v:[2*t,4*Math.cos(4*t),0],q:[Math.cos(
 const samples=generateAdaptiveMotionSamples({sample:source,startTime:0,endTime:1,boundaries:[.25,.5,.75],positionTolerance:1e-3,velocityTolerance:1e-2,scaleTolerance:1e-3,rotationTolerance:1e-3,maxSamples:128,interpolation:'hermite'});
 const lut=serializeMotionLUT({simulationId:'browser-acceptance',startTime:0,endTime:1,sampling:{mode:'adaptive',interpolation:'hermite'},tracks:[{bodyId:'test',samples}],events:[],completion:{status:'completed'}});
 validateMotionLUTProtocol(lut);
-const sampled=sampleMotionTrack(lut.tracks[0],.5,{interpolation:'hermite'});
-if(!Number.isFinite(sampled.p[0])||samples.length<5||!samples.some(s=>s.t===.5))throw new Error('Phase G browser acceptance failed');
-document.body.dataset.status='pass';document.body.textContent='PASS: adaptive LUT sampling, mandatory boundaries, protocol serialization, and browser import';
+let maxPositionError=0;
+for(let i=0;i<=1000;i++){const t=i/1000,actual=source(t),reconstructed=sampleMotionTrack(lut.tracks[0],t,{interpolation:'hermite'});maxPositionError=Math.max(maxPositionError,Math.hypot(...actual.p.map((v,k)=>v-reconstructed.p[k])));}
+if(samples.length>=1001||!samples.some(s=>s.t===.5)||maxPositionError>0.005)throw new Error('Phase G browser acceptance failed: sample reduction or fidelity threshold');
+document.body.dataset.status='pass';document.body.textContent=`PASS: adaptive LUT ${samples.length}/1001 samples; max position error ${maxPositionError.toFixed(6)}; protocol and browser playback sampling verified`;
 </script>
