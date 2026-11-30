@@ -61,6 +61,9 @@ export class RigidBodyWorld3D {
   // Global CCD event loop: advance to the earliest impact, solve it, then
   // recompute candidate TOIs over the remaining portion of this fixed step.
   const ccdBodies=orderedBodies;
+  // Keep the original step horizon fixed. Swept bounds become conservative
+  // (larger than the remaining interval) after each TOI, but can be updated
+  // incrementally for bodies whose positions/velocities changed.
   const broadphaseIndex=createIncrementalBroadphase(this.bodies,{dt,cellSize:broadphaseCellSize,orderedBodies,orderedBodyIds});
   const pairKeyCache=new Map(),pairKeyIds=(a,b)=>{const lo=a<b?a:b,hi=a<b?b:a;let inner=pairKeyCache.get(lo);if(!inner){inner=new Map();pairKeyCache.set(lo,inner);}let key=inner.get(hi);if(key===undefined){key=lo+'\0'+hi;inner.set(hi,key);}return key;};
   const pairKey=(a,b)=>pairKeyIds(a.id,b.id);
@@ -70,10 +73,7 @@ export class RigidBodyWorld3D {
   const advanceWorld=(delta)=>{if(delta<=0)return;for(const body of ccdBodies)if((body.type==='dynamic'&&body.awake)||body.type==='kinematic'){body.position=add(body.position,scale(body.velocity,delta));body.orientation=qintegrate(body.orientation,body.angularVelocity,delta);this.dimensionProfile.constrainBody(body);}};
   const ccdPairHandled=new Set(),ccdEventTimeKeys=new Set(),ccdUncertainKeys=new Set();
   while(remaining>EPS&&impactCount<maxCCDImpacts){
-   // The remaining time horizon changes after every TOI. Updating with a
-   // new horizon rebuilds swept bounds; the index still exposes incremental
-   // invalidation for callers with a stable horizon and affected body set.
-   const freshPairs=broadphaseIndex.update({dt:remaining});for(const pair of freshPairs){const key=pairKeyIds(pair[0],pair[1]);if(!candidatePairMap.has(key))candidatePairMap.set(key,pair);}
+   const freshPairs=broadphaseIndex.getPairs();for(const pair of freshPairs){const key=pairKeyIds(pair[0],pair[1]);if(!candidatePairMap.has(key))candidatePairMap.set(key,pair);}
 
    let earliest=null;const confirmed=[];
    for(const [pairA,pairB] of freshPairs){const a=this.bodies.get(pairA),b=this.bodies.get(pairB);if(!(a.ccd||b.ccd)||!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static')continue;
@@ -87,6 +87,10 @@ export class RigidBodyWorld3D {
    }
    if(!earliest){advanceWorld(remaining);elapsed+=remaining;remaining=0;break;}
    const toi=earliest.toi;advanceWorld(toi);elapsed+=toi;remaining-=toi;
+   // Advancing changes the swept start point of every moving body. Recompute
+   // those bodies against the fixed full-step horizon; this is conservative
+   // and avoids rebuilding the entire broadphase index.
+   broadphaseIndex.invalidate(ccdBodies.filter(body=>(body.type==='dynamic'&&body.awake)||body.type==='kinematic').map(body=>body.id));
    // Group impacts whose TOIs fall within tolerance; stable pair order makes the batch deterministic.
    const batch=confirmed.filter(c=>Math.abs(c.toi-toi)<=TOI_TOL).sort((x,y)=>x.a.id.localeCompare(y.a.id)||x.b.id.localeCompare(y.b.id));
    const batchPairs=new Set(batch.map(({a,b})=>a.id+'\\0'+b.id));
@@ -121,7 +125,7 @@ export class RigidBodyWorld3D {
    const timeKey=Math.round((this.t+elapsed)/TOI_TOL);
    for(const c of solveContacts){const key=pairKey(c.a,c.b),imp=solvedByPair.get(key),eventKey=key+'\\0'+timeKey;if(!ccdEventTimeKeys.has(eventKey)){ccdEventTimeKeys.add(eventKey);const isImpact=batchPairs.has(key),event={type:'collision',t:this.t+elapsed,bodyA:c.a.id,bodyB:c.b.id,position:c.point,normal:c.normal,penetration:c.penetration??0,normalImpulse:imp.normalImpulse,tangentImpulse:imp.tangentImpulse,ccd:isImpact,ccdTopologyPropagated:!isImpact,ccdImpactIndex:isImpact?impactCount+batch.findIndex(x=>pairKey(x.a,x.b)===key):undefined,approximation:isImpact?batch.find(x=>pairKey(x.a,x.b)===key)?.impact?.method:undefined,solver:'sequential-impulse-ccd-topology-batch'};ccdEvents.push(event);this.events.push(event);ccdHandled.add(c.a.id);ccdHandled.add(c.b.id);}ccdPairHandled.add(key);}
    impactCount+=batch.length;
-   if(toi<=TOI_TOL&&batchSolved.some(x=>x.normalImpulse<=EPS)){const nudge=Math.min(remaining,TOI_TOL);advanceWorld(nudge);elapsed+=nudge;remaining-=nudge;}  }
+   if(toi<=TOI_TOL&&batchSolved.some(x=>x.normalImpulse<=EPS)){const nudge=Math.min(remaining,TOI_TOL);advanceWorld(nudge);elapsed+=nudge;remaining-=nudge;broadphaseIndex.invalidate(ccdBodies.filter(body=>(body.type==='dynamic'&&body.awake)||body.type==='kinematic').map(body=>body.id));}  }
   candidatePairs=[...candidatePairMap.values()].sort((x,y)=>x[0].localeCompare(y[0])||x[1].localeCompare(y[1]));
   if(remaining>EPS){ccdUnresolved=true;advanceWorld(remaining);elapsed+=remaining;remaining=0;const ev={type:'ccd-impact-budget-exhausted',t:this.t+dt,impactCount,maxCCDImpacts};ccdEvents.push(ev);this.events.push(ev);}
   
