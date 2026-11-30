@@ -21,4 +21,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8000 &
-          node -e "const {chromium}=require('playwright'); (async()=>{const b=await chromium.launch({headless:true});const p=await b.newPage();p.on('pageerror',e=>{console.error(e);process.exitCode=1});await p.goto('http://127.0.0.1:8000/tests/browser/phase-g-motion-lut.html');await p.waitForFunction(()=>document.body.dataset.status==='pass');console.log(document.body.textContent);await b.close()})()"
+          node <<'NODE'
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  page.on('pageerror', error => { console.error(error); process.exitCode = 1; });
+  await page.goto('http://127.0.0.1:8000/tests/browser/phase-g-motion-lut.html');
+  await page.waitForFunction(() => document.body.dataset.status === 'pass');
+  console.log(await page.locator('body').textContent());
+  await browser.close();
+})().catch(error => { console.error(error); process.exit(1); });
+NODE
