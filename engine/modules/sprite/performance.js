@@ -1,95 +1,66 @@
-/**
- * Opt-in performance instrumentation for the Sprite simulation pipeline.
- *
- * The recorder is deliberately dependency-free and does not affect solver
- * decisions. Timing is collected only when enabled; counters are cheap and
- * are scoped to one request/operation.
- */
-const now = () => globalThis.performance?.now?.() ?? Date.now();
-
+/** Opt-in performance instrumentation for Sprite simulation and presentation. */
 export class SpritePerformanceRecorder {
-  constructor({ enabled = false, clock = now, metadata = {} } = {}) {
-    this.enabled = enabled === true;
-    this.clock = typeof clock === 'function' ? clock : now;
+  constructor({ enabled = false, maxSamples = 500, clock = () => globalThis.performance?.now?.() ?? Date.now(), metadata = {} } = {}) {
+    this.enabled = enabled;
+    this.maxSamples = Math.max(1, Math.floor(maxSamples));
+    this.clock = typeof clock === 'function' ? clock : () => globalThis.performance?.now?.() ?? Date.now();
     this.metadata = { ...metadata };
-    this.timings = Object.create(null);
-    this.counters = Object.create(null);
-    this.startedAt = this.clock();
+    this.samples = new Map();
+    this.counters = new Map();
+    this.startedAt = this.enabled ? this.clock() : null;
     this.finishedAt = null;
   }
-
-  increment(name, amount = 1) {
-    if (!name || !Number.isFinite(amount)) return;
-    this.counters[name] = (this.counters[name] || 0) + amount;
-  }
-
-  setCounter(name, value) {
-    if (!name || !Number.isFinite(value)) return;
-    this.counters[name] = value;
-  }
-
-  measure(name, operation) {
-    if (typeof operation !== 'function') throw new TypeError('measure requires a function');
-    if (!this.enabled) return operation();
+  measure(name, fn) {
+    if (!this.enabled) return fn();
     const start = this.clock();
-    try {
-      const result = operation();
-      if (result && typeof result.then === 'function') {
-        return result.finally(() => this.addTiming(name, this.clock() - start));
-      }
-      this.addTiming(name, this.clock() - start);
-      return result;
-    } catch (error) {
-      this.addTiming(name, this.clock() - start);
-      throw error;
-    }
+    try { return fn(); }
+    finally { this.record(name, this.clock() - start); }
   }
-
-  async measureAsync(name, operation) {
-    if (typeof operation !== 'function') throw new TypeError('measureAsync requires a function');
-    if (!this.enabled) return operation();
+  async measureAsync(name, fn) {
+    if (!this.enabled) return fn();
     const start = this.clock();
-    try {
-      return await operation();
-    } finally {
-      this.addTiming(name, this.clock() - start);
-    }
+    try { return await fn(); }
+    finally { this.record(name, this.clock() - start); }
   }
-
-  addTiming(name, durationMs) {
-    if (!this.enabled || !name || !Number.isFinite(durationMs)) return;
-    const entry = this.timings[name] || (this.timings[name] = { count: 0, totalMs: 0, maxMs: 0 });
-    entry.count += 1;
-    entry.totalMs += Math.max(0, durationMs);
-    entry.maxMs = Math.max(entry.maxMs, durationMs);
+  record(name, value) {
+    if (!this.enabled || !Number.isFinite(value)) return;
+    let list = this.samples.get(name);
+    if (!list) this.samples.set(name, list = []);
+    list.push(value);
+    if (list.length > this.maxSamples) list.shift();
   }
-
-  finish(extra = {}) {
-    this.finishedAt = this.clock();
-    return this.snapshot(extra);
+  count(name, amount = 1) {
+    if (!this.enabled || !Number.isFinite(amount)) return;
+    this.counters.set(name, (this.counters.get(name) || 0) + amount);
   }
-
-  snapshot(extra = {}) {
+  addTiming(name, value) { this.record(name, value); }
+  increment(name, amount = 1) { this.count(name, amount); }
+  setCounter(name, value) { if (this.enabled && Number.isFinite(value)) this.counters.set(name, value); }
+  finish(extra = {}) { this.finishedAt = this.clock(); return this.snapshot(extra); }
+  snapshot(options = {}) {
+    const { reset = false, ...extra } = options;
     const timings = {};
-    for (const [name, value] of Object.entries(this.timings)) {
-      timings[name] = {
-        count: value.count,
-        totalMs: value.totalMs,
-        averageMs: value.count ? value.totalMs / value.count : 0,
-        maxMs: value.maxMs
-      };
+    for (const [name, values] of this.samples) {
+      const sorted = [...values].sort((a, b) => a - b);
+      const percentile = p => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)] : 0;
+      const totalMs = values.reduce((a, b) => a + b, 0);
+      const median = sorted.length ? (sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2) : 0;
+      timings[name] = { count: values.length, totalMs, mean: values.length ? totalMs / values.length : 0, averageMs: values.length ? totalMs / values.length : 0, median, p95: percentile(.95), p99: percentile(.99), max: sorted.at(-1) || 0, maxMs: sorted.at(-1) || 0 };
     }
-    return {
-      enabled: this.enabled,
-      metadata: { ...this.metadata },
-      elapsedMs: Math.max(0, (this.finishedAt ?? this.clock()) - this.startedAt),
-      timings,
-      counters: { ...this.counters },
-      ...extra
-    };
+    const counters = Object.fromEntries(this.counters);
+    if (reset) { this.samples.clear(); this.counters.clear(); }
+    return { enabled: this.enabled, metadata: { ...this.metadata }, elapsedMs: this.startedAt == null ? 0 : Math.max(0, (this.finishedAt ?? this.clock()) - this.startedAt), timings, counters, ...extra };
   }
+  reset() { this.samples.clear(); this.counters.clear(); }
 }
-
-export function createSpritePerformanceRecorder(options) {
-  return new SpritePerformanceRecorder(options);
+export function createSpritePerformanceRecorder(options = {}) { return new SpritePerformanceRecorder(options); }
+export function enableSpritePerformanceInstrumentation(engine, options = {}) {
+  engine.spritePerformanceRecorder = new SpritePerformanceRecorder({ enabled: true, ...options });
+  return engine.spritePerformanceRecorder;
+}
+export function disableSpritePerformanceInstrumentation(engine) {
+  if (engine.spritePerformanceRecorder) engine.spritePerformanceRecorder.enabled = false;
+}
+export function getSpritePerformanceSnapshot(engine, options) {
+  return engine.spritePerformanceRecorder?.snapshot(options) || { enabled: false, timings: {}, counters: {} };
 }
