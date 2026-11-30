@@ -61,7 +61,7 @@ export class RigidBodyWorld3D {
   // Global CCD event loop: advance to the earliest impact, solve it, then
   // recompute candidate TOIs over the remaining portion of this fixed step.
   const ccdBodies=orderedBodies;
-  const broadphaseIndex=createIncrementalBroadphase(this.bodies,{dt:remaining,cellSize:broadphaseCellSize,orderedBodies,orderedBodyIds});
+  const broadphaseIndex=createIncrementalBroadphase(this.bodies,{dt,cellSize:broadphaseCellSize,orderedBodies,orderedBodyIds});
   const pairKeyCache=new Map(),pairKeyIds=(a,b)=>{const lo=a<b?a:b,hi=a<b?b:a;let inner=pairKeyCache.get(lo);if(!inner){inner=new Map();pairKeyCache.set(lo,inner);}let key=inner.get(hi);if(key===undefined){key=lo+'\0'+hi;inner.set(hi,key);}return key;};
   const pairKey=(a,b)=>pairKeyIds(a.id,b.id);
   const candidatePairMap=new Map(candidatePairs.map(p=>[pairKeyIds(p[0],p[1]),p]));
