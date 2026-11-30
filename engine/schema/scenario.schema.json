@@ -2465,14 +2465,38 @@
                             "oneOf": [
                               {
                                 "type": "array",
-                                "minItems": 1,
-                                "maxItems": 3,
-                                "items": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                }
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 3,
+                                    "items": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "type": "array",
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "items": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "number",
+                                        "exclusiveMinimum": 0
+                                      },
+                                      {
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                ]
                               },
                               {
                                 "type": "string",
@@ -4374,14 +4398,38 @@
                             "oneOf": [
                               {
                                 "type": "array",
-                                "minItems": 1,
-                                "maxItems": 3,
-                                "items": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                }
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 3,
+                                    "items": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "type": "array",
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "items": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "number",
+                                        "exclusiveMinimum": 0
+                                      },
+                                      {
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                ]
                               },
                               {
                                 "type": "string",
@@ -4583,14 +4631,38 @@
                             "oneOf": [
                               {
                                 "type": "array",
-                                "minItems": 1,
-                                "maxItems": 3,
-                                "items": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                }
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 3,
+                                    "items": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "type": "array",
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "items": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "number",
+                                        "exclusiveMinimum": 0
+                                      },
+                                      {
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                ]
                               },
                               {
                                 "type": "string",
