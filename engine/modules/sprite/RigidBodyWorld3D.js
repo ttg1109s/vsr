@@ -55,23 +55,25 @@ export class RigidBodyWorld3D {
   const orderedBodies=[...this.bodies.values()].sort((a,b)=>a.id.localeCompare(b.id));
   const dyn=orderedBodies.filter(b=>b.type==='dynamic'&&b.awake);
   for(const b of dyn){b.velocity=add(b.velocity,scale(add(this.config.gravity,scale(b.force,b.invMass)),dt));applyAngularImpulse(b,scale(b.torque,dt));b.velocity=scale(b.velocity,Math.max(0,1-b.linearDamping*dt));b.angularVelocity=scale(b.angularVelocity,Math.max(0,1-b.angularDamping*dt));}
-  const ccdHandled=new Set(),collisionEvents=[],ccdEvents=[],ccdAdvance=new Map();
+  const collisionEvents=[],ccdEvents=[];
   const broadphaseCellSize=Math.max(4,...orderedBodies.map(b=>Math.max(1,b.radius*2)));
-  let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:broadphaseCellSize});
+  let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:broadphaseCellSize,orderedBodies});
   // Global CCD event loop: advance to the earliest impact, solve it, then
   // recompute candidate TOIs over the remaining portion of this fixed step.
   const ccdBodies=orderedBodies;
+  const pairKeyCache=new Map(),pairKeyIds=(a,b)=>{const lo=a<b?a:b,hi=a<b?b:a;let inner=pairKeyCache.get(lo);if(!inner){inner=new Map();pairKeyCache.set(lo,inner);}let key=inner.get(hi);if(key===undefined){key=lo+'\0'+hi;inner.set(hi,key);}return key;};
+  const pairKey=(a,b)=>pairKeyIds(a.id,b.id);
   let remaining=dt,elapsed=0,impactCount=0,ccdUnresolved=false;
   const maxCCDImpacts=Math.max(16,Math.min(256,candidatePairs.length*4));
   const advanceWorld=(delta)=>{if(delta<=0)return;for(const body of ccdBodies)if((body.type==='dynamic'&&body.awake)||body.type==='kinematic'){body.position=add(body.position,scale(body.velocity,delta));body.orientation=qintegrate(body.orientation,body.angularVelocity,delta);this.dimensionProfile.constrainBody(body);}};
   const ccdPairHandled=new Set(),ccdEventTimeKeys=new Set(),ccdUncertainKeys=new Set();
   while(remaining>EPS&&impactCount<maxCCDImpacts){
-   const freshPairs=buildSweptBroadphasePairs(this.bodies,{dt:remaining,cellSize:broadphaseCellSize}),pairMap=new Map([...candidatePairs,...freshPairs].map(p=>[`${p[0]}\0${p[1]}`,p]));candidatePairs=[...pairMap.values()].sort((x,y)=>x[0].localeCompare(y[0])||x[1].localeCompare(y[1]));
+   const freshPairs=buildSweptBroadphasePairs(this.bodies,{dt:remaining,cellSize:broadphaseCellSize,orderedBodies}),pairMap=new Map([...candidatePairs,...freshPairs].map(p=>[pairKeyIds(p[0],p[1]),p]));candidatePairs=[...pairMap.values()].sort((x,y)=>x[0].localeCompare(y[0])||x[1].localeCompare(y[1]));
 
    let earliest=null;const confirmed=[];
    for(const [pairA,pairB] of freshPairs){const a=this.bodies.get(pairA),b=this.bodies.get(pairB);if(!(a.ccd||b.ccd)||!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static')continue;
     const impact=findCCDImpact3D(a,b,remaining);
-    if(impact.status==='indeterminate'){const key=a.id+'\0'+b.id+'\0'+(impact.reason||'indeterminate');if(!ccdUncertainKeys.has(key)){ccdUncertainKeys.add(key);const uncertainty={type:'ccd-indeterminate',t:this.t+elapsed,bodyA:a.id,bodyB:b.id,pair:impact.pair,reason:impact.reason,interval:impact.interval||null};ccdEvents.push(uncertainty);this.events.push(uncertainty);}continue;}
+    if(impact.status==='indeterminate'){const key=pairKey(a,b)+'\0'+(impact.reason||'indeterminate');if(!ccdUncertainKeys.has(key)){ccdUncertainKeys.add(key);const uncertainty={type:'ccd-indeterminate',t:this.t+elapsed,bodyA:a.id,bodyB:b.id,pair:impact.pair,reason:impact.reason,interval:impact.interval||null};ccdEvents.push(uncertainty);this.events.push(uncertainty);}continue;}
     if(impact.status!=='confirmed-impact')continue;
     const contact=impact.contact,n=contact.normal,point=contact.point,ra=sub(point,a.position),rb=sub(point,b.position),rv=dot(sub(add(b.velocity,cross(b.angularVelocity,rb)),add(a.velocity,cross(a.angularVelocity,ra))),n);
     if(impact.time<=TOI_TOL&&rv>=-EPS)continue;
@@ -113,11 +115,11 @@ export class RigidBodyWorld3D {
    impactCount+=batch.length;
    if(toi<=TOI_TOL&&batchSolved.some(x=>x.normalImpulse<=EPS)){const nudge=Math.min(remaining,TOI_TOL);advanceWorld(nudge);elapsed+=nudge;remaining-=nudge;}  }
   if(remaining>EPS){ccdUnresolved=true;advanceWorld(remaining);elapsed+=remaining;remaining=0;const ev={type:'ccd-impact-budget-exhausted',t:this.t+dt,impactCount,maxCCDImpacts};ccdEvents.push(ev);this.events.push(ev);}
-  for(const b of ccdBodies)ccdAdvance.set(b.id,true);
-  for(const b of orderedBodies)if((b.type==='dynamic'&&b.awake)||b.type==='kinematic'){if(!ccdAdvance.has(b.id)){b.position=add(b.position,scale(b.velocity,dt));b.orientation=qintegrate(b.orientation,b.angularVelocity,dt);}this.dimensionProfile.constrainBody(b);}
+  
+  for(const b of orderedBodies)if((b.type==='dynamic'&&b.awake)||b.type==='kinematic'){this.dimensionProfile.constrainBody(b);}
   for(const b of this.bodies.values())if(b.physicalStateSampler){this.#samplePhysicalStateForBody(b,this.t+dt);}
   const contactManifolds=[];
-  for(const [pairA,pairB] of candidatePairs){const a=this.bodies.get(pairA),b=this.bodies.get(pairB);if(ccdPairHandled.has(`${a.id}\0${b.id}`))continue;if(!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static')continue;const ga=collider3DWorldGeometry(a.collider,{position:a.position,orientation:a.orientation}),gb=collider3DWorldGeometry(b.collider,{position:b.position,orientation:b.orientation}),result=narrowphase3D(ga,gb);if(result.status==='indeterminate'){this.events.push({type:'narrowphase-indeterminate',t:this.t+dt,bodyA:a.id,bodyB:b.id,pair:result.pair,reason:result.reason});continue;}if(result.status==='confirmed-no-contact')continue;const contact=result.contact,n=contact.normal,point=contact.point,penetration=contact.penetration;if(a.type==='sensor'||b.type==='sensor'){this.events.push({type:'overlap',t:this.t+dt,bodyA:a.id,bodyB:b.id,position:point,normal:n,penetration});continue;}contactManifolds.push({a,b,normal:n,point,penetration,colliderA:a.collider.type,colliderB:b.collider.type});}
+  for(const [pairA,pairB] of candidatePairs){const a=this.bodies.get(pairA),b=this.bodies.get(pairB);if(ccdPairHandled.has(pairKey(a,b)))continue;if(!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static')continue;const ga=collider3DWorldGeometry(a.collider,{position:a.position,orientation:a.orientation}),gb=collider3DWorldGeometry(b.collider,{position:b.position,orientation:b.orientation}),result=narrowphase3D(ga,gb);if(result.status==='indeterminate'){this.events.push({type:'narrowphase-indeterminate',t:this.t+dt,bodyA:a.id,bodyB:b.id,pair:result.pair,reason:result.reason});continue;}if(result.status==='confirmed-no-contact')continue;const contact=result.contact,n=contact.normal,point=contact.point,penetration=contact.penetration;if(a.type==='sensor'||b.type==='sensor'){this.events.push({type:'overlap',t:this.t+dt,bodyA:a.id,bodyB:b.id,position:point,normal:n,penetration});continue;}contactManifolds.push({a,b,normal:n,point,penetration,colliderA:a.collider.type,colliderB:b.collider.type});}
   // Wake propagation: an awake dynamic member wakes its entire connected dynamic island
   // before solving, so sleeping bodies in chains/branches receive solver impulses and
   // participate in subsequent fixed-step integration.
