@@ -15,9 +15,9 @@ export class SpriteSimulationWorkerBackend{
  #onMessage(m){
   const e=this.pending.get(m?.requestId);if(!e)return;
   if(e.generation!==this.generation){this.pending.delete(m.requestId);this.#settle(e,'reject',new Error('Sprite simulation invalidated by reset'));return;}
-  if(m.protocolVersion!==SPRITE_SIMULATION_PROTOCOL_VERSION||m.frameId!==e.frameId||m.simulationVersion!==e.simulationVersion){this.#fail(new Error('Invalid or stale Sprite simulation response'));return;}
+  if(m.protocolVersion!==SPRITE_SIMULATION_PROTOCOL_VERSION||m.frameId!==e.frameId||m.simulationVersion!==e.simulationVersion){this.pending.delete(m.requestId);this.#settle(e,'reject',new Error('Invalid or stale Sprite simulation response'));return;}
   this.pending.delete(m.requestId);
-  if(m.type==='error'){this.failed=true;this.#terminate();try{this.#settle(e,'resolve',this.#fallback(e.input,e.options));}catch(error){this.#settle(e,'reject',error);}return;}
+  if(m.type==='error'){this.#fail(new Error(m.error?.message||'Sprite Worker simulation failed'));return;}
   if(m.type!=='result'){this.#fail(new Error('Unexpected Sprite simulation response'));return;}
   try{this.#settle(e,'resolve',reviveSpriteSimulationResult(m.result));}catch(error){this.#fail(new Error(`Malformed Sprite simulation result: ${error.message}`));}
  }
