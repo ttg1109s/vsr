@@ -60,7 +60,11 @@ export const WiredSetStrategies = {
         const spriteId = String(resolveValue(eff.target, engine) ?? '');
         const prop = resolveValue(eff.property, engine);
         const value = resolveValue(eff.value, engine);
-        return engine.setSpriteProperty(spriteId, prop, value);
+        const motionKeys = ['motion', 'duration', 'easing', 'falling', 'impact', 'impact_physic'];
+        const overrides = prop === 'position' && motionKeys.some(key => Object.hasOwn(eff, key))
+            ? Object.fromEntries(motionKeys.filter(key => Object.hasOwn(eff, key)).map(key => [key, resolveValue(eff[key], engine)]))
+            : null;
+        return engine.setSpriteProperty(spriteId, prop, value, overrides);
     },
 
     action_count: (engine, eff) => {
