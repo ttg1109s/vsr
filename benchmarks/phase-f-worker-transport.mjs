@@ -5,7 +5,8 @@ const trajectories=new Map(bodies.map(b=>[b.id,createLinearPhysicsSegment({segme
 const input={bodies,initialTrajectories:trajectories,physicsByBody:Object.fromEntries(bodies.map(b=>[b.id,{gravity:[0,-9.8,0],restitution:.4}])),startTime:0};
 const iterations=500;
 const measure=fn=>{const start=performance.now();for(let i=0;i<iterations;i++)fn();return performance.now()-start;};
-const structured=measure(()=>structuredClone(input));
+const baseline={bodies,physicsByBody:input.physicsByBody,trajectories:[...trajectories].map(([id,s])=>[id,{segmentId:s.segmentId,type:s.type,startTime:s.startTime,endTime:s.endTime,duration:s.duration,initialPosition:s.initialPosition,initialVelocity:s.initialVelocity,acceleration:s.acceleration}])};
+const structured=measure(()=>structuredClone(baseline));
 const dto=measure(()=>serializeSpriteSimulationInput(input));
 const serialized=serializeSpriteSimulationInput(input);
 console.log(JSON.stringify({benchmark:'phase-f-worker-dto',iterations,structuredCloneMs:structured,serializeDtoMs:dto,sourceJsonBytes:Buffer.byteLength(JSON.stringify({bodies,physicsByBody:input.physicsByBody,trajectories:[...trajectories].map(([id,s])=>[id,{segmentId:s.segmentId,type:s.type,startTime:s.startTime,endTime:s.endTime,duration:s.duration,initialPosition:s.initialPosition,initialVelocity:s.initialVelocity,acceleration:s.acceleration}])})),dtoJsonBytes:Buffer.byteLength(JSON.stringify(serialized)),note:'Diagnostic only; no performance threshold or optimization claim.'},null,2));
