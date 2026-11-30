@@ -166,11 +166,36 @@ export class AuthoritativeSpriteSimulation {
 }
 function reviveSegments(dto) {
   const items=dto.map(s=>{
-    if(s.type==='physics') return {...s,sample(time){const dt=Math.max(0,Math.min(s.duration,time-s.startTime));if(s.linearDamping>0&&s.acceleration.every(v=>Math.abs(v)<1e-12)){const f=(1-Math.exp(-s.linearDamping*dt))/s.linearDamping;return s.initialPosition.map((v,i)=>v+s.initialVelocity[i]*f);}return s.initialPosition.map((v,i)=>v+s.initialVelocity[i]*dt+.5*s.acceleration[i]*dt*dt);},velocity(time){const dt=Math.max(0,Math.min(s.duration,time-s.startTime));if(s.linearDamping>0&&s.acceleration.every(v=>Math.abs(v)<1e-12))return s.initialVelocity.map(v=>v*Math.exp(-s.linearDamping*dt));return s.initialVelocity.map((v,i)=>v+s.acceleration[i]*dt);}};
-    if(s.type==='bezier') { const points=s.points,duration=s.duration,name=s.easingName||'linear';const ease=t=>{switch(name){case'ease-in':case'ease_in':return t*t;case'ease-out':case'ease_out':return 1-(1-t)*(1-t);case'ease-in-out':case'ease_in_out':return t<.5?2*t*t:1-2*(1-t)*(1-t);case'sin_in':return 1-Math.cos(t*Math.PI/2);case'sin_out':return Math.sin(t*Math.PI/2);case'sin_in_out':return-(Math.cos(Math.PI*t)-1)/2;case'step':return t>=1?1:0;default:return t;}};const sample=time=>{const t=Math.max(0,Math.min(1,(time-s.startTime)/duration)),u=ease(t),v=1-u;return points[0].map((x,i)=>v*v*v*x+3*v*v*u*points[1][i]+3*v*u*u*points[2][i]+u*u*u*points[3][i]);};const velocity=time=>{const t=Math.max(0,Math.min(1,(time-s.startTime)/duration)),eps=1e-5,lo=Math.max(0,t-eps),hi=Math.min(1,t+eps),u=ease(t),du=(ease(hi)-ease(lo))/(hi-lo),v=1-u;return points[0].map((x,i)=>(3*v*v*(points[1][i]-x)+6*v*u*(points[2][i]-points[1][i])+3*u*u*(points[3][i]-points[2][i]))*du/duration);};return {...s,sample,velocity};}
+    if(s.type==='physics') return {
+      ...s,
+      sample(time){
+        const dt=Math.max(0,Math.min(s.duration,time-s.startTime));
+        if(s.linearDamping>0&&s.acceleration.every(v=>Math.abs(v)<1e-12)){
+          const factor=(1-Math.exp(-s.linearDamping*dt))/s.linearDamping;
+          return s.initialPosition.map((v,i)=>v+s.initialVelocity[i]*factor);
+        }
+        return s.initialPosition.map((v,i)=>v+s.initialVelocity[i]*dt+.5*s.acceleration[i]*dt*dt);
+      },
+      velocity(time){
+        const dt=Math.max(0,Math.min(s.duration,time-s.startTime));
+        if(s.linearDamping>0&&s.acceleration.every(v=>Math.abs(v)<1e-12))return s.initialVelocity.map(v=>v*Math.exp(-s.linearDamping*dt));
+        return s.initialVelocity.map((v,i)=>v+s.acceleration[i]*dt);
+      }
+    };
+    if(s.type==='bezier'){
+      const points=s.points,duration=s.duration,name=s.easingName||'linear';
+      const ease=t=>{switch(name){case'ease-in':case'ease_in':return t*t;case'ease-out':case'ease_out':return 1-(1-t)*(1-t);case'ease-in-out':case'ease_in_out':return t<.5?2*t*t:1-2*(1-t)*(1-t);case'sin_in':return 1-Math.cos(t*Math.PI/2);case'sin_out':return Math.sin(t*Math.PI/2);case'sin_in_out':return-(Math.cos(Math.PI*t)-1)/2;case'step':return t>=1?1:0;default:return t;}};
+      const sample=time=>{const t=Math.max(0,Math.min(1,(time-s.startTime)/duration)),u=ease(t),v=1-u;return points[0].map((x,i)=>v*v*v*x+3*v*v*u*points[1][i]+3*v*u*u*points[2][i]+u*u*u*points[3][i]);};
+      const velocity=time=>{const t=Math.max(0,Math.min(1,(time-s.startTime)/duration)),eps=1e-5,lo=Math.max(0,t-eps),hi=Math.min(1,t+eps),u=ease(t),du=(ease(hi)-ease(lo))/(hi-lo),v=1-u;return points[0].map((x,i)=>(3*v*v*(points[1][i]-x)+6*v*u*(points[2][i]-points[1][i])+3*u*u*(points[3][i]-points[2][i]))*du/duration);};
+      return {...s,sample,velocity};
+    }
     throw new TypeError('Unsupported Sprite simulation trajectory segment: '+s.type);
   });
-  return {type:'bezier-chain',segments:items,startTime:Math.min(...items.map(s=>s.startTime)),endTime:Math.max(...items.map(s=>s.endTime)),sample(time){const s=[...items].reverse().find(s=>time>=s.startTime-1e-9)||items[0];return s.sample(time);},velocity(time){const s=[...items].reverse().find(s=>time>=s.startTime-1e-9)||items[0];return s.velocity(time);}};
+  return {
+    type:'bezier-chain',segments:items,startTime:Math.min(...items.map(s=>s.startTime)),endTime:Math.max(...items.map(s=>s.endTime)),
+    sample(time){const segment=[...items].reverse().find(s=>time>=s.startTime-1e-9)||items[0];return segment.sample(time);},
+    velocity(time){const segment=[...items].reverse().find(s=>time>=s.startTime-1e-9)||items[0];return segment.velocity(time);}
+  };
 }
 export function serializeSpriteSimulationInput({bodies,initialTrajectories,physicsByBody={},startTime=0}) {
   const trajectories=[...initialTrajectories].map(([id,t])=>[id,(t.segments||[t]).flatMap(s=>s.type==='bezier-chain'?s.segments:[s]).map(s=>s.type==='bezier'?{type:'bezier',segmentId:s.segmentId,startTime:s.startTime,endTime:s.endTime,duration:s.duration,points:s.points,easingName:s.easingName||'linear'}:s.type==='physics'?{type:'physics',segmentId:s.segmentId,startTime:s.startTime,endTime:s.endTime,duration:s.duration,initialPosition:s.initialPosition,initialVelocity:s.initialVelocity,acceleration:s.acceleration,linearDamping:s.linearDamping||0,finalPosition:s.finalPosition||null,finalVelocity:s.finalVelocity||null,completion:s.completion||null}:(()=>{throw new TypeError('Unsupported Sprite trajectory '+s.type)})())]);
