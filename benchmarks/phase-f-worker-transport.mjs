@@ -1,0 +1,11 @@
+import { serializeSpriteSimulationInput } from '../engine/modules/sprite/SpriteSimulationWorkerEngine.js';
+import { createLinearPhysicsSegment } from '../engine/modules/sprite/trajectory.js';
+const bodies=Array.from({length:250},(_,i)=>({id:'b'+i,type:'dynamic',mass:1,position:[i,0,0],velocity:[0,0,0],metadata:{category:'sprite',tags:['sim','body'],payload:'x'.repeat(80)}}));
+const trajectories=new Map(bodies.map(b=>[b.id,createLinearPhysicsSegment({segmentId:'s-'+b.id,startTime:0,duration:10,position:b.position,velocity:[1,0,0],acceleration:[0,-9.8,0]})]));
+const input={bodies,initialTrajectories:trajectories,physicsByBody:Object.fromEntries(bodies.map(b=>[b.id,{gravity:[0,-9.8,0],restitution:.4}])),startTime:0};
+const iterations=500;
+const measure=fn=>{const start=performance.now();for(let i=0;i<iterations;i++)fn();return performance.now()-start;};
+const structured=measure(()=>structuredClone(input));
+const dto=measure(()=>serializeSpriteSimulationInput(input));
+const serialized=serializeSpriteSimulationInput(input);
+console.log(JSON.stringify({benchmark:'phase-f-worker-dto',iterations,structuredCloneMs:structured,serializeDtoMs:dto,sourceJsonBytes:Buffer.byteLength(JSON.stringify(input)),dtoJsonBytes:Buffer.byteLength(JSON.stringify(serialized)),note:'Diagnostic only; no performance threshold or optimization claim.'},null,2));
