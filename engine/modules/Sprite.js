@@ -1,4 +1,5 @@
 import { adaptSpriteTrajectory, validateMotionLifecycleProtocol } from '../protocol/JsonProtocol.js';
+import { getSpriteSimulationWorkerBackend } from './sprite/SpriteSimulationWorkerBackend.js';
 // Runtime Sprite operations. Effect syntax is resolved in effect/Strategies.js.
 function poseLocation(value) { return Array.isArray(value?.location) ? value.location : Array.isArray(value) && Array.isArray(value[0]) ? value[0] : Array.isArray(value) ? value : null; }
 function poseTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
@@ -69,7 +70,7 @@ function rebaseSerializedSegments(segments,elapsed,windowEnd){
 }
 
 import { createBezierTrajectory, createPiecewiseBezierTrajectory, createLinearPhysicsSegment, AuthoritativeSpriteSimulation, FallingPhase, MotionLifecycle, normalizeMotionState, assertMotionStateContinuity, createMotionPhaseResult, finalizeMotionLifecycle } from './sprite/index.js';
-export function setSpriteProperty(engine, spriteId, prop, value, motionOverrides = null) {
+export async function setSpriteProperty(engine, spriteId, prop, value, motionOverrides = null) {
         const state = engine.api.engine.state;
         const definition = engine.src?.sprite?.[spriteId];
         if (!definition) throw new Error(`Unknown Sprite ID: ${spriteId}`);
@@ -308,12 +309,16 @@ export function setSpriteProperty(engine, spriteId, prop, value, motionOverrides
             physicsByBody[spriteId] = { ...spritePhysics, bodyType: spritePhysics.bodyType ?? 'dynamic', restitution: spritePhysics.restitution ?? 0.5, friction: spritePhysics.friction ?? 0 };
             let result;
             if (descriptor.impact?.enable === true) {
-                const simulation = new AuthoritativeSpriteSimulation({ subdivisions: 192, maxCollisionEvents: 16, gravity: engine.src?.config?.physicsWorld?.gravity || [0,0,0] });
-                result = simulation.run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 });
+                const simulationOptions = { subdivisions: 192, maxCollisionEvents: 16, gravity: engine.src?.config?.physicsWorld?.gravity || [0,0,0] };
+                const lifecycleGeneration = engine._lifecycleGeneration || 0;
+                result = await getSpriteSimulationWorkerBackend(engine).run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 }, simulationOptions);
+                if (lifecycleGeneration !== (engine._lifecycleGeneration || 0)) {
+                    throw new Error('Sprite simulation invalidated by engine reset');
+                }
             } else {
                 result = { startTime: 0, endTime: durationSeconds, collisions: [], segments: new Map([[spriteId, [initialTrajectory]]]), finalPositions: new Map([[spriteId, initialTrajectory.sample(durationSeconds)]]), positionsAtImpact: new Map([[spriteId,startVector]]) };
             }
-            if(result.collisionLimitReached) throw new Error(`Sprite physics collision event limit exceeded (${simulation.options.maxCollisionEvents}); motion rejected rather than silently truncated.`);
+            if(result.collisionLimitReached) throw new Error('Sprite physics collision event limit exceeded (16); motion rejected rather than silently truncated.');
             let impactEvents = result.collisions.map(event => ({ ...event }));
             const trajectoryId = `${descriptor.motionId}:trajectory:1`;
             const bodyTrajectories = {};
