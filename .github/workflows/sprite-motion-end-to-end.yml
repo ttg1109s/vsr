@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run end-to-end benchmark
-        run: node benchmarks/sprite-motion-end-to-end.mjs | tee sprite-motion-benchmark.json
+        run: set -o pipefail; node benchmarks/sprite-motion-end-to-end.mjs | tee sprite-motion-benchmark.json
       - name: Upload benchmark report
         uses: actions/upload-artifact@v4
         with:
