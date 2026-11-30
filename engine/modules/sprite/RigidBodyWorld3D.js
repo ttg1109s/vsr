@@ -49,12 +49,15 @@ export class RigidBodyWorld3D {
   this.#samplePhysicalState(this.t);
   for(const op of this.pending.filter(x=>x.time<=this.t+dt+1e-12)){this.applyImpulse(op.id,op.impulse,op.point);this.events.push({type:'impulse',t:Math.max(this.t,op.time),operationId:op.operationId,bodyId:op.id,impulse:op.impulse});}
   this.pending=this.pending.filter(x=>x.time>this.t+dt+1e-12);
-  // Keep the stable body ordering for the whole step; it is reused by integration,
-  // CCD, broad-phase and final contact processing.
+  // Reuse the deterministic body snapshot and its derived broad-phase cell size
+  // throughout this fixed step. The broad-phase itself is still rebuilt after
+  // every CCD impact because impulses can change candidate topology.
   const orderedBodies=[...this.bodies.values()].sort((a,b)=>a.id.localeCompare(b.id));
   const dyn=orderedBodies.filter(b=>b.type==='dynamic'&&b.awake);
   for(const b of dyn){b.velocity=add(b.velocity,scale(add(this.config.gravity,scale(b.force,b.invMass)),dt));applyAngularImpulse(b,scale(b.torque,dt));b.velocity=scale(b.velocity,Math.max(0,1-b.linearDamping*dt));b.angularVelocity=scale(b.angularVelocity,Math.max(0,1-b.angularDamping*dt));}
-  const ccdHandled=new Set(),collisionEvents=[],ccdEvents=[],ccdAdvance=new Map(),ids=[...this.bodies.keys()].sort();let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:Math.max(4,...orderedBodies.map(b=>Math.max(1,b.radius*2)))});
+  const ccdHandled=new Set(),collisionEvents=[],ccdEvents=[],ccdAdvance=new Map();
+  const broadphaseCellSize=Math.max(4,...orderedBodies.map(b=>Math.max(1,b.radius*2)));
+  let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:broadphaseCellSize});
   // Global CCD event loop: advance to the earliest impact, solve it, then
   // recompute candidate TOIs over the remaining portion of this fixed step.
   const ccdBodies=orderedBodies;
@@ -63,7 +66,7 @@ export class RigidBodyWorld3D {
   const advanceWorld=(delta)=>{if(delta<=0)return;for(const body of ccdBodies)if((body.type==='dynamic'&&body.awake)||body.type==='kinematic'){body.position=add(body.position,scale(body.velocity,delta));body.orientation=qintegrate(body.orientation,body.angularVelocity,delta);this.dimensionProfile.constrainBody(body);}};
   const ccdPairHandled=new Set(),ccdEventTimeKeys=new Set(),ccdUncertainKeys=new Set();
   while(remaining>EPS&&impactCount<maxCCDImpacts){
-   const freshPairs=buildSweptBroadphasePairs(this.bodies,{dt:remaining,cellSize:Math.max(4,...orderedBodies.map(b=>Math.max(1,b.radius*2)))}),pairMap=new Map([...candidatePairs,...freshPairs].map(p=>[`${p[0]}\0${p[1]}`,p]));candidatePairs=[...pairMap.values()].sort((x,y)=>x[0].localeCompare(y[0])||x[1].localeCompare(y[1]));
+   const freshPairs=buildSweptBroadphasePairs(this.bodies,{dt:remaining,cellSize:broadphaseCellSize}),pairMap=new Map([...candidatePairs,...freshPairs].map(p=>[`${p[0]}\0${p[1]}`,p]));candidatePairs=[...pairMap.values()].sort((x,y)=>x[0].localeCompare(y[0])||x[1].localeCompare(y[1]));
 
    let earliest=null;const confirmed=[];
    for(const [pairA,pairB] of freshPairs){const a=this.bodies.get(pairA),b=this.bodies.get(pairB);if(!(a.ccd||b.ccd)||!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static')continue;
