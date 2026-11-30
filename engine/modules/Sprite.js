@@ -69,7 +69,7 @@ function rebaseSerializedSegments(segments,elapsed,windowEnd){
 }
 
 import { createBezierTrajectory, createPiecewiseBezierTrajectory, createLinearPhysicsSegment, AuthoritativeSpriteSimulation, FallingPhase, MotionLifecycle, normalizeMotionState, assertMotionStateContinuity, createMotionPhaseResult, finalizeMotionLifecycle } from './sprite/index.js';
-export function setSpriteProperty(engine, spriteId, prop, value) {
+export function setSpriteProperty(engine, spriteId, prop, value, motionOverrides = null) {
         const state = engine.api.engine.state;
         const definition = engine.src?.sprite?.[spriteId];
         if (!definition) throw new Error(`Unknown Sprite ID: ${spriteId}`);
@@ -107,7 +107,19 @@ export function setSpriteProperty(engine, spriteId, prop, value) {
             const baseTransform=sampledActiveTransform || poseTransform(definition.position,current.transform||{rotate:0,scale:1,origin:'center'});
             const targetTransform=poseTransform(value,baseTransform);
             if(!Number.isFinite(targetTransform.rotate)||!Number.isFinite(targetTransform.scale)||targetTransform.scale<=0||typeof targetTransform.origin!=='string'||!targetTransform.origin.trim())throw new TypeError('Sprite position.transform must be [finite rotate, positive scale, non-empty origin].');
-            const motion = definition.motion || { enable: false, duration: 0, path: null, easing: 'linear' };
+            const baseMotion = definition.motion || { enable: false, duration: 0, path: null, easing: 'linear' };
+            const motion = motionOverrides ? {
+                ...baseMotion,
+                ...(Object.hasOwn(motionOverrides, 'motion') ? { enable: motionOverrides.motion } : {}),
+                ...(Object.hasOwn(motionOverrides, 'duration') ? { duration: motionOverrides.duration } : {}),
+                ...(Object.hasOwn(motionOverrides, 'easing') ? { easing: motionOverrides.easing } : {}),
+                ...(Object.hasOwn(motionOverrides, 'falling') ? { falling: motionOverrides.falling } : {}),
+                impact: {
+                    ...(baseMotion.impact || { enable: false, physics: false }),
+                    ...(Object.hasOwn(motionOverrides, 'impact') ? { enable: motionOverrides.impact } : {}),
+                    ...(Object.hasOwn(motionOverrides, 'impact_physic') ? { physics: motionOverrides.impact_physic } : {})
+                }
+            } : baseMotion;
             let descriptor = null;
             let resolvedTarget = target;
             const configuredPath = motion.path;
