@@ -56,8 +56,8 @@ export class RigidBodyWorld3D {
   const dyn=orderedBodies.filter(b=>b.type==='dynamic'&&b.awake);
   for(const b of dyn){b.velocity=add(b.velocity,scale(add(this.config.gravity,scale(b.force,b.invMass)),dt));applyAngularImpulse(b,scale(b.torque,dt));b.velocity=scale(b.velocity,Math.max(0,1-b.linearDamping*dt));b.angularVelocity=scale(b.angularVelocity,Math.max(0,1-b.angularDamping*dt));}
   const collisionEvents=[],ccdEvents=[];
-  const broadphaseCellSize=Math.max(4,...orderedBodies.map(b=>Math.max(1,b.radius*2)));
-  let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:broadphaseCellSize,orderedBodies});
+  const orderedBodyIds=orderedBodies.map(b=>b.id);let broadphaseCellSize=4;for(const body of orderedBodies)broadphaseCellSize=Math.max(broadphaseCellSize,body.radius*2);
+  let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:broadphaseCellSize,orderedBodies,orderedBodyIds});
   // Global CCD event loop: advance to the earliest impact, solve it, then
   // recompute candidate TOIs over the remaining portion of this fixed step.
   const ccdBodies=orderedBodies;
