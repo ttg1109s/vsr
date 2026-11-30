@@ -54,19 +54,19 @@ function removeBucket(buckets,key,id){
  bucket.delete(id);if(!bucket.size)buckets.delete(key);
 }
 function addBodyPairsToIndex(state,id,options){
- const pairs=new Map();
- const add=(a,b)=>pairMapAdd(pairs,state.bodies,a,b);
+ const candidates=new Set();
  for(const key of state.bodyCells.get(id)||EMPTY_SET)
-  for(const other of state.buckets.get(key)||EMPTY_SET)add(id,other);
+  for(const other of state.buckets.get(key)||EMPTY_SET)candidates.add(other);
  if(state.fallback.has(id)||state.oversized.has(id)||state.planes.has(id))
-  for(const other of state.ids)add(id,other);
- for(const other of state.fallback)add(id,other);
- for(const other of state.oversized)add(id,other);
- for(const other of state.planes)add(id,other);
- for(const [a,b] of pairs.values()){
-  if(state.fallback.has(a)||state.fallback.has(b)||state.planes.has(a)||state.planes.has(b)||
-     state.oversized.has(a)||state.oversized.has(b)||overlaps(state.bounds.get(a),state.bounds.get(b)))
-   pairMapAdd(state.pairs,state.bodies,a,b);
+  for(const other of state.ids)candidates.add(other);
+ for(const other of state.fallback)candidates.add(other);
+ for(const other of state.oversized)candidates.add(other);
+ for(const other of state.planes)candidates.add(other);
+ for(const other of candidates){
+  if(other===id)continue;
+  if(state.fallback.has(id)||state.fallback.has(other)||state.planes.has(id)||state.planes.has(other)||
+     state.oversized.has(id)||state.oversized.has(other)||overlaps(state.bounds.get(id),state.bounds.get(other)))
+   pairMapAdd(state.pairs,state.bodies,id,other);
  }
 }
 function removeBodyPairs(state,id){
