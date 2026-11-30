@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildSweptBroadphasePairs, createIncrementalBroadphase } from '../engine/modules/sprite/Broadphase3D.js';
+import { canRejectSweptSpherePair3D } from '../engine/modules/sprite/CCD3D.js';
 
 function bruteForceReference(bodies, dt) {
   const entries=[...bodies.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(body=>{
@@ -54,6 +55,29 @@ const bodies = new Map([
   ['g',body('g',60,{physicalStateSampler:()=>({position:[60,0,0]})})],
   ['h',body('h',70,{collider:{type:'sphere',radius:100,offset:[0,0,0]}})]
 ]);
+
+// Exact swept-sphere relative-motion rejection must only reject pairs
+// whose relative trajectories provably have no contact root in the interval.
+const sphereBody=(id,position,velocity,radius=1)=>({
+ id,type:'dynamic',position,velocity,orientation:[1,0,0,0],angularVelocity:[0,0,0],
+ collider:{type:'sphere',radius,offset:[0,0,0]},awake:true,collisionEnabled:true
+});
+assert.equal(canRejectSweptSpherePair3D(
+ sphereBody('left',[0,0,0],[1,0,0]),sphereBody('right',[10,0,0],[1,0,0]),1
+),true,'equal-velocity separated spheres cannot collide');
+assert.equal(canRejectSweptSpherePair3D(
+ sphereBody('left',[0,0,0],[10,0,0]),sphereBody('right',[10,0,0],[-10,0,0]),1
+),false,'head-on spheres must remain CCD candidates');
+assert.equal(canRejectSweptSpherePair3D(
+ sphereBody('left',[0,0,0],[0,0,0]),sphereBody('right',[1.5,0,0],[0,0,0]),1
+),false,'initially overlapping spheres must not be pruned');
+assert.equal(canRejectSweptSpherePair3D(
+ sphereBody('left',[0,0,0],[10,0,0]),sphereBody('right',[10,3,0],[-10,0,0]),1
+),true,'separated trajectories with a negative discriminant can be pruned');
+assert.equal(canRejectSweptSpherePair3D(
+ {...sphereBody('left',[0,0,0],[10,0,0]),collider:{type:'box',halfExtents:[1,1,1]}},
+ sphereBody('right',[10,0,0],[-10,0,0]),1
+),false,'unsupported shape pairs must fall back to CCD');
 
 const dt=1;
 const index=createIncrementalBroadphase(bodies,{dt,cellSize:4,maxCellsPerBody:128});

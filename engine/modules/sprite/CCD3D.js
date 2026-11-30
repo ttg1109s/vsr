@@ -16,6 +16,26 @@ function boxBoxGap(a,b){const aa=boxAxes(a),bb=boxAxes(b),d=sub(b.center,a.cente
 function sphereEllipsoidGap(s,e){const inv=qinv(e.orientation),r=e.radii;let p=e.center.slice();for(let i=0;i<48;i++){const dir=norm(sub(s.center,p)),ld=qrotate(inv,dir),den=Math.sqrt((r[0]*ld[0])**2+(r[1]*ld[1])**2+(r[2]*ld[2])**2);if(den<EPS)break;const lp=[r[0]*r[0]*ld[0]/den,r[1]*r[1]*ld[1]/den,r[2]*r[2]*ld[2]/den],next=add(e.center,qrotate(e.orientation,lp));if(len(sub(next,p))<1e-9){p=next;break;}p=next;}const approximate=len(sub(s.center,p))-s.radius,lowerBound=len(sub(s.center,e.center))-s.radius-Math.max(...e.radii);return Math.min(approximate,lowerBound);}
 function shapeGap(a,b){if(a.type==='sphere'&&b.type==='sphere')return len(sub(b.center,a.center))-a.radius-b.radius;if(a.type==='sphere'&&b.type==='box')return sphereBoxGap(a,b);if(a.type==='box'&&b.type==='sphere')return sphereBoxGap(b,a);if(a.type==='box'&&b.type==='box')return boxBoxGap(a,b);if(a.type==='sphere'&&b.type==='ellipsoid')return sphereEllipsoidGap(a,b);if(a.type==='ellipsoid'&&b.type==='sphere')return sphereEllipsoidGap(b,a);if(a.type==='plane'&&b.type!=='plane')return planeGap(b,a);if(b.type==='plane'&&a.type!=='plane')return planeGap(a,b);if(a.type==='plane'||b.type==='plane')return Infinity;return len(sub(b.center,a.center))-radius(a)-radius(b);}
 function angularBound(body){const w=body.angularVelocity||[0,0,0];return len(w)*radius(body.collider);}
+
+/**
+ * Exact translational swept-sphere rejection. Returns true only when the
+ * relative-motion quadratic has no root in [0, dt]; rotation is irrelevant
+ * for true spheres and the existing narrowphase still confirms any root.
+ */
+export function canRejectSweptSpherePair3D(a,b,dt){
+ if(a.collider?.type!=='sphere'||b.collider?.type!=='sphere')return false;
+ const p=sub(b.position,a.position),v=sub(b.velocity,a.velocity);
+ const r=a.collider.radius+b.collider.radius;
+ const c=dot(p,p)-r*r;
+ if(c<=0)return false;
+ const aa=dot(v,v);
+ if(aa<=EPS)return true;
+ const bb=2*dot(p,v),disc=bb*bb-4*aa*c;
+ if(disc<0)return true;
+ const root=Math.sqrt(Math.max(0,disc));
+ const t0=(-bb-root)/(2*aa),t1=(-bb+root)/(2*aa);
+ return t1<0||t0>dt;
+}
 export function findCCDImpact3D(a,b,dt,{maxIterations=64,tolerance=TOI_TOL}={}) {
  const ga0=geometryAt(a,0),gb0=geometryAt(b,0),initial=narrowphase3D(ga0,gb0);
  if(initial.status==='indeterminate')return {status:'indeterminate',reason:initial.reason||'unsupported-initial-pair',pair:initial.pair,time:0};
