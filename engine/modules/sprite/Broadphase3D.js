@@ -175,6 +175,8 @@ export function createIncrementalBroadphase(bodies,options={}){
    if(!Number.isFinite(dt)||dt<0)throw new TypeError('Invalid broadphase dt');
    if(dt!==config.dt){
     rebuild(dt);
+    return buildSweptBroadphasePairs(bodies,{dt,cellSize:config.cellSize,maxCellsPerBody:config.maxCellsPerBody,
+     orderedBodyIds:config.orderedBodyIds});
    }else{
     const changed=changedBodyIds===null?config.orderedBodyIds:[...new Set([...changedBodyIds].map(String))];
     for(const id of changed){
