@@ -117,8 +117,9 @@ function updateIncrementalBody(state,body,dt,options){
   // former neighbors to drop stale entries without rebuilding unrelated pairs.
   const formerNeighbors=state.neighbors.get(id)||new Set();
   for(const neighbor of formerNeighbors){
-   const previous=state.pairs.get(neighbor<id?neighbor:id);
-   if(previous){previous.delete(neighbor<id?id:neighbor);if(!previous.size)state.pairs.delete(neighbor<id?neighbor:id);}
+   const lo=neighbor<id?neighbor:id,hi=neighbor<id?id:neighbor;
+   const previous=state.pairs.get(lo);
+   if(previous){previous.delete(hi);if(!previous.size)state.pairs.delete(lo);}
    state.neighbors.get(neighbor)?.delete(id);
   }
   state.neighbors.set(id,new Set());
@@ -159,8 +160,9 @@ export function createIncrementalBroadphase(bodies,options={}){
   update({dt=config.dt,changedBodyIds=null}={}){
    if(!Number.isFinite(dt)||dt<0)throw new TypeError('Invalid broadphase dt');
    const next={...config,dt};
-   if(dt!==config.dt){state=createIncrementalState(bodies,next);config.dt=dt;}
-   else{
+   if(dt!==config.dt){
+    state=createIncrementalState(bodies,next);config.dt=dt;
+   }else{
     const changed=changedBodyIds===null?config.orderedBodyIds:[...new Set([...changedBodyIds].map(String))];
     for(const id of changed){
      const body=bodies.get(id);
@@ -179,6 +181,8 @@ export function createIncrementalBroadphase(bodies,options={}){
    return pairMapValues(state.pairs,result);
   },
   invalidate(bodyIds){return api.update({changedBodyIds:bodyIds});},
+  addBody(body){if(!body||typeof body.id!=='string'||!body.id)throw new TypeError('Body id required');if(bodies.has(body.id))throw new Error('Body already exists');bodies.set(body.id,body);state.ids.push(body.id);state.ids.sort();updateIncrementalBody(state,body,config.dt,config);return api.getPairs();},
+  removeBody(id){const key=String(id);if(!bodies.delete(key))return api.getPairs();api.update({changedBodyIds:[key]});return api.getPairs();},
   getPairs(){return pairMapValues(state.pairs,result);},
   getDiagnostics(){
    let candidatePairs=0;for(const inner of state.pairs.values())candidatePairs+=inner.size;
