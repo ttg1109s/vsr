@@ -116,11 +116,20 @@ function updateIncrementalBody(state,body,dt,options){
   // Neighbor pairs can disappear when this body's bound moves away. Revisit
   // former neighbors to drop stale entries without rebuilding unrelated pairs.
   const formerNeighbors=state.neighbors.get(id)||new Set();
-  for(const neighbor of formerNeighbors){pairMapDelete(state.pairs,id,neighbor);if(state.neighbors.has(neighbor))state.neighbors.get(neighbor).delete(id);}
-  const current=new Set();
-  for(const inner of state.pairs.values())for(const pair of inner.values())if(pair[0]===id||pair[1]===id)current.add(pair[0]===id?pair[1]:pair[0]);
-  state.neighbors.set(id,current);
-  for(const neighbor of current){let adjacent=state.neighbors.get(neighbor);if(!adjacent)state.neighbors.set(neighbor,adjacent=new Set());adjacent.add(id);}
+  for(const neighbor of formerNeighbors){
+   const previous=state.pairs.get(neighbor<id?neighbor:id);
+   if(previous){previous.delete(neighbor<id?id:neighbor);if(!previous.size)state.pairs.delete(neighbor<id?neighbor:id);}
+   state.neighbors.get(neighbor)?.delete(id);
+  }
+  state.neighbors.set(id,new Set());
+  for(const inner of state.pairs.values())for(const pair of inner.values()){
+   if(pair[0]===id||pair[1]===id){
+    const neighbor=pair[0]===id?pair[1]:pair[0];
+    state.neighbors.get(id).add(neighbor);
+    let adjacent=state.neighbors.get(neighbor);if(!adjacent)state.neighbors.set(neighbor,adjacent=new Set());
+    adjacent.add(id);
+   }
+  }
  }
 }
 function createIncrementalState(bodies,options){
