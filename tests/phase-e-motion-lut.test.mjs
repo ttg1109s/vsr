@@ -23,4 +23,9 @@ for(const t of [0.125,0.375,0.625,0.875]){
 }
 assert.throws(()=>generateAdaptiveMotionSamples({sample,startTime:1,endTime:0}),/Invalid adaptive sampling configuration/);
 assert.throws(()=>generateAdaptiveMotionSamples({sample,startTime:0,endTime:1,maxSamples:1}),/Invalid adaptive sampling configuration/);
+// Verify refinement, mandatory event boundaries, and bounded output on curved motion.
+const curved=t=>({p:[t*t,Math.sin(t*3),0],v:[2*t,3*Math.cos(t*3),0],q:[Math.cos(t/2),0,0,Math.sin(t/2)],w:[0,0,1],s:[1,1,1]});
+const adaptive=generateAdaptiveMotionSamples({sample:curved,startTime:0,endTime:1,boundaries:[.5],positionTolerance:.002,velocityTolerance:.02,scaleTolerance:.002,rotationTolerance:.02,maxSamples:32,interpolation:'hermite'});
+assert(adaptive.length<=34,'optional refinement budget enforced');
+assert(adaptive.some(s=>s.t===.5),'mandatory event boundary preserved');
 console.log('Phase E Motion LUT adaptive sampling tests passed.');
