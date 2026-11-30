@@ -34,7 +34,8 @@ export function createPiecewiseBezierTrajectory({points,duration,easing='linear'
     segments.push(createBezierTrajectory({points:[a,c1,c2,b],duration:segDuration,easing,startTime:cursor,segmentId:`${segmentId}:${i+1}`}));cursor+=segDuration;
   }
   const endTime=startTime+duration;
-  const locate=time=>segments.find(seg=>time<=seg.endTime+1e-12)||segments.at(-1);
+  // Lower-bound lookup: preserve the previous segment at exact boundaries while avoiding O(W) scans.
+  const locate=time=>{let lo=0,hi=segments.length;while(lo<hi){const mid=(lo+hi)>>1;if(segments[mid].endTime+1e-12<time)lo=mid+1;else hi=mid;}return segments[Math.min(lo,segments.length-1)];};
   return {segmentId,type:'bezier-chain',startTime,endTime,duration,segments,
     sample(time){return locate(time).sample(time);},
     velocity(time){return locate(time).velocity(time);},

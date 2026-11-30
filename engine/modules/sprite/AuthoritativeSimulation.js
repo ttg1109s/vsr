@@ -33,11 +33,15 @@ function analyticTrajectoryBounds(trajectory, startTime, endTime) {
 function buildBroadPhasePairs(ids, trajectories, bodies, startTime, endTime) {
   // Analytic bounds for supported segment types; unknown/custom trajectories
   // deliberately fall back to all-pairs to preserve broad-phase conservatism.
-  const cellSize = Math.max(16, ...ids.map(id => Math.max(1, Number(bodies[id]?.radius || 0) * 2)));
-  const buckets = new Map(), ranges = new Map(), fallback=[];
+  // Use a robust median diameter so a single oversized body does not collapse spatial resolution for the whole world.
+  const diameters=ids.map(id=>Math.max(1,Number(bodies[id]?.radius||0)*2)).sort((a,b)=>a-b);
+  const medianDiameter=diameters.length?diameters[Math.floor((diameters.length-1)/2)]:16;
+  const cellSize=Math.max(16,medianDiameter);
+  const buckets = new Map(), ranges = new Map(), fallback=[], boundsById=new Map();
   for (const id of ids) {
     const bounds=analyticTrajectoryBounds(trajectories.get(id),startTime,endTime);
     if(!bounds){fallback.push(id);continue;}
+    boundsById.set(id,bounds);
     const radius=Math.max(0,Number(bodies[id]?.radius||0));
     const lo=bounds.min.map(v=>Math.floor((v-radius)/cellSize)),hi=bounds.max.map(v=>Math.floor((v+radius)/cellSize));
     const cells=[];const cellCount=(hi[0]-lo[0]+1)*(hi[1]-lo[1]+1)*(hi[2]-lo[2]+1);
@@ -46,10 +50,18 @@ function buildBroadPhasePairs(ids, trajectories, bodies, startTime, endTime) {
     ranges.set(id,cells);for(const key of cells){if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(id);}
   }
   const pairs=new Set();
-  for(const bucket of buckets.values())for(let i=0;i<bucket.length;i++)for(let j=i+1;j<bucket.length;j++)pairs.add([bucket[i],bucket[j]].sort().join('|'));
+  const eligible=(a,b)=>a!==b&&bodies[a]?.collisionEnabled!==false&&bodies[b]?.collisionEnabled!==false&&bodies[a]?.layer===bodies[b]?.layer;
+  const addPair=(a,b)=>{if(!eligible(a,b))return;pairs.add([a,b].sort().join('|'));};
+  for(const bucket of buckets.values())for(let i=0;i<bucket.length;i++)for(let j=i+1;j<bucket.length;j++)addPair(bucket[i],bucket[j]);
   const oversized=[...ranges].filter(([,cells])=>cells===null).map(([id])=>id);
-  for(const id of [...oversized,...fallback])for(const other of ids)if(id!==other)pairs.add([id,other].sort().join('|'));
-  return [...pairs].map(key=>key.split('|'));
+  for(const id of [...oversized,...fallback])for(const other of ids)addPair(id,other);
+  // Bucket co-membership is only a candidate. Reject non-overlapping analytic bounds before CCD.
+  return [...pairs].map(key=>key.split('|')).filter(([a,b])=>{
+    const boundsA=boundsById.get(a),boundsB=boundsById.get(b);
+    if(!boundsA||!boundsB)return true;
+    const ra=Math.max(0,Number(bodies[a]?.radius||0)),rb=Math.max(0,Number(bodies[b]?.radius||0));
+    return boundsA.min.every((v,k)=>v-ra<=boundsB.max[k]+rb&&boundsA.max[k]+ra>=boundsB.min[k]-rb);
+  });
 }
 
 /** Deterministic event-time collision coordinator for circle/sphere bodies. */
