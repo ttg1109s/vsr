@@ -85,13 +85,15 @@ export class AuthoritativeSpriteSimulation {
     for(const [id,t] of trajectories){positions.set(id,t.sample(startTime));velocities.set(id,t.velocity(startTime));}
     let cursor=startTime;
     let collisionLimitReached=false;
-    const profiler={iterations:0,broadphasePairs:0,narrowphaseChecks:0,collisionEvents:0,ccdIntervals:0,ccdFallbacks:0,ccdIndeterminate:0,elapsedMs:0};
+    const profiler={iterations:0,broadphasePairs:0,narrowphaseChecks:0,collisionEvents:0,ccdIntervals:0,ccdFallbacks:0,ccdIndeterminate:0,broadphaseRebuildCount:0,trajectorySegmentCount:0,finalSamplingCount:0,broadphaseMs:0,ccdMs:0,resolveMs:0,finalSamplingMs:0,elapsedMs:0,totalMs:0};
     const profileStart=globalThis.performance?.now?.()??Date.now();
     while(true){
       let earliest=null;
       const ids=[...trajectories.keys()].sort();
+      const broadphaseStart=globalThis.performance?.now?.()??Date.now();
       const candidatePairs=buildBroadPhasePairs(ids,trajectories,bodies,cursor,endTime);
-      profiler.iterations++;profiler.broadphasePairs+=candidatePairs.length;
+      profiler.broadphaseMs+=(globalThis.performance?.now?.()??Date.now())-broadphaseStart;profiler.broadphaseRebuildCount++;profiler.iterations++;profiler.broadphasePairs+=candidatePairs.length;
+      const ccdStageStart=globalThis.performance?.now?.()??Date.now();
       for(const [a,b] of candidatePairs){
         const key=`${a}|${b}`;
         const lastTime=lastCollisionTimeByPair.get(key);
@@ -106,8 +108,10 @@ export class AuthoritativeSpriteSimulation {
         if(ccd.status==='indeterminate'){profiler.ccdIndeterminate++;indeterminatePairs.push({a,b,interval:ccd.interval||null,reason:ccd.reason||'indeterminate'});}
         if(ccd.status==='confirmed-impact'){if(String(ccd.approximation||'').includes('conservative')||String(ccd.approximation||'').includes('fallback'))profiler.ccdFallbacks++;if(!earliest||ccd.time<earliest.time)earliest={...ccd,a,b,key};}
       }
+      profiler.ccdMs+=(globalThis.performance?.now?.()??Date.now())-ccdStageStart;
       if(!earliest)break;
       if(collisions.length>=this.options.maxCollisionEvents){collisionLimitReached=true;break;}
+      const resolveStageStart=globalThis.performance?.now?.()??Date.now();
       const {a,b,key,time,positionA,positionB}=earliest;
       const va=trajectories.get(a).velocity(time),vb=trajectories.get(b).velocity(time);
       const pa=physicsByBody[a]||{},pb=physicsByBody[b]||{};
@@ -132,7 +136,7 @@ export class AuthoritativeSpriteSimulation {
       const correctedPhysics=correctCirclePenetration({position1:positionA,position2:positionB,radius1:bodies[a].radius??0,radius2:bodies[b].radius??0,mass1:massA,mass2:massB,bodyType1:pa.bodyType??bodies[a].bodyType??'dynamic',bodyType2:pb.bodyType??bodies[b].bodyType??'dynamic'});
       const moverId=bodies[a].isMotionOwner?a:bodies[b].isMotionOwner?b:null;
       const corrected=physicsEnabled?correctedPhysics:(moverId===a?{...correctedPhysics,position2:positionB}:moverId===b?{...correctedPhysics,position1:positionA}:{position1:positionA,position2:positionB,penetration:0});
-      if(!resolved.approaching&&correctedPhysics.penetration<=0){lastCollisionTimeByPair.set(key,time);continue;}
+      if(!resolved.approaching&&correctedPhysics.penetration<=0){lastCollisionTimeByPair.set(key,time);profiler.resolveMs+=(globalThis.performance?.now?.()??Date.now())-resolveStageStart;continue;}
       const remain=Math.max(this.options.timeEpsilon,endTime-time),typeA=pa.bodyType??bodies[a].bodyType??'dynamic',typeB=pb.bodyType??bodies[b].bodyType??'dynamic';
       const accA=physicsEnabled&&typeA!=='static'?(pa.acceleration??this.options.gravity):[0,0,0],accB=physicsEnabled&&typeB!=='static'?(pb.acceleration??this.options.gravity):[0,0,0];
       const thresholdA=Number(pa.sleepLinearThreshold??pa.settlingVelocityThreshold??0.02),thresholdB=Number(pb.sleepLinearThreshold??pb.settlingVelocityThreshold??0.02);
@@ -155,12 +159,16 @@ export class AuthoritativeSpriteSimulation {
       positions.set(a,corrected.position1);positions.set(b,corrected.position2);velocities.set(a,resolved.velocity1);velocities.set(b,resolved.velocity2);
       collisions.push({eventId:`collision-${collisions.length+1}`,time,spriteA:a,spriteB:b,contactA:positionA,contactB:positionB,normal:resolved.normal,velocityBeforeA:va,velocityBeforeB:vb,velocityAfterA:resolved.velocity1,velocityAfterB:resolved.velocity2,impulse:resolved.normalImpulse,restitution,friction,physicsEnabled,penetration:corrected.penetration,approximation:earliest.approximation,interval:earliest.interval||null});
       lastCollisionTimeByPair.set(key,time);lastCollisionNormalByPair.set(key,resolved.normal);cursor=time;profiler.collisionEvents=collisions.length;
+      profiler.resolveMs+=(globalThis.performance?.now?.()??Date.now())-resolveStageStart;
       if(!physicsEnabled)break;
     }
+    const finalSamplingStart=globalThis.performance?.now?.()??Date.now();
     const finalPositions=new Map();
-    for(const [id,t] of trajectories)finalPositions.set(id,t.sample(endTime));
+    for(const [id,t] of trajectories){finalPositions.set(id,t.sample(endTime));profiler.finalSamplingCount++;}
+    profiler.finalSamplingMs=(globalThis.performance?.now?.()??Date.now())-finalSamplingStart;
+    profiler.trajectorySegmentCount=[...segments.values()].reduce((sum,list)=>sum+list.length,0);
     const trajectoryEndTime=Math.max(startTime,...[...segments.values()].flat().map(seg=>Number(seg.endTime??startTime)));
-    profiler.elapsedMs=(globalThis.performance?.now?.()??Date.now())-profileStart;
+    profiler.elapsedMs=(globalThis.performance?.now?.()??Date.now())-profileStart;profiler.totalMs=profiler.elapsedMs;
     return {startTime,endTime,trajectoryEndTime,collisions,segments,finalPositions,positionsAtImpact:positions,velocitiesAtImpact:velocities,collisionLimitReached,indeterminatePairs,simulationStatus:collisionLimitReached?'collision-event-limit':indeterminatePairs.length?'indeterminate':'completed',profiler};
   }
 }
