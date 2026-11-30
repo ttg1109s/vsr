@@ -1,5 +1,6 @@
 import { adaptSpriteTrajectory, validateMotionLifecycleProtocol } from '../protocol/JsonProtocol.js';
 import { getSpriteSimulationWorkerBackend } from './sprite/SpriteSimulationWorkerBackend.js';
+import { reviveSpriteTrajectory } from './sprite/SpriteSimulationWorkerEngine.js';
 // Runtime Sprite operations. Effect syntax is resolved in effect/Strategies.js.
 function poseLocation(value) { return Array.isArray(value?.location) ? value.location : Array.isArray(value) && Array.isArray(value[0]) ? value[0] : Array.isArray(value) ? value : null; }
 function poseTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
@@ -310,7 +311,13 @@ export function setSpriteProperty(engine, spriteId, prop, value, motionOverrides
             let result;
             if (descriptor.impact?.enable === true) {
                 const simulationOptions = { subdivisions: 192, maxCollisionEvents: 16, gravity: engine.src?.config?.physicsWorld?.gravity || [0,0,0] };
-                result = await getSpriteSimulationWorkerBackend(engine).run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 }, simulationOptions);
+                try {
+                    result = await getSpriteSimulationWorkerBackend(engine).run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 }, simulationOptions);
+                } catch (workerError) {
+                    engine.spriteSimulationWorkerBackend?.dispose?.();
+                    engine.spriteSimulationWorkerBackend = null;
+                    result = new AuthoritativeSpriteSimulation(simulationOptions).run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 });
+                }
             } else {
                 result = { startTime: 0, endTime: durationSeconds, collisions: [], segments: new Map([[spriteId, [initialTrajectory]]]), finalPositions: new Map([[spriteId, initialTrajectory.sample(durationSeconds)]]), positionsAtImpact: new Map([[spriteId,startVector]]) };
             }
