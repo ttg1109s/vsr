@@ -130,4 +130,23 @@ for(let i=0;i<benchmarkRounds;i++){
 expectParity(benchmarkIndex,benchmarkBodies,1,'benchmark scene final parity');
 console.log(`Broadphase microbenchmark (${benchmarkBodies.size} bodies, ${benchmarkRounds} updates): full rebuild ${fullMs.toFixed(2)}ms; incremental single-body invalidation ${incrementalMs.toFixed(2)}ms; ratio ${(fullMs/Math.max(incrementalMs,0.001)).toFixed(2)}x. No performance threshold is asserted.`);
 
+
+// CCD integration regressions: ensure incremental invalidation does not permit tunneling.
+const { RigidBodyWorld3D } = await import('../engine/modules/sprite/RigidBodyWorld3D.js');
+const fastWorld=new RigidBodyWorld3D({fixedDt:1,gravity:[0,0,0],velocityIterations:12,positionIterations:0});
+fastWorld.addBody({id:'fast',type:'dynamic',position:[0,0,0],velocity:[10,0,0],radius:0.5,ccd:true,restitution:1});
+fastWorld.addBody({id:'wall',type:'static',position:[5,0,0],radius:0.5,restitution:1});
+fastWorld.step(1);
+const fastBody=fastWorld.getBody('fast');
+assert(fastWorld.events.some(event=>event.type==='collision'&&event.ccd),'high-speed sphere should report CCD collision');
+assert(fastBody.position[0]<0.25,'high-speed sphere should rebound instead of tunneling through the wall');
+
+const chainWorld=new RigidBodyWorld3D({fixedDt:1,gravity:[0,0,0],velocityIterations:12,positionIterations:0});
+chainWorld.addBody({id:'chain-a',type:'dynamic',position:[0,0,0],velocity:[12,0,0],radius:0.5,ccd:true,restitution:1});
+chainWorld.addBody({id:'chain-b',type:'dynamic',position:[4,0,0],velocity:[0,0,0],radius:0.5,ccd:true,restitution:1});
+chainWorld.addBody({id:'chain-wall',type:'static',position:[8,0,0],radius:0.5,restitution:1});
+chainWorld.step(1);
+assert(chainWorld.events.filter(event=>event.type==='collision').length>=1,'impact chain should produce collision events');
+assert(chainWorld.getBody('chain-a').position[0]<4,'impact chain should not allow the first body to tunnel');
+
 console.log('Phase C broadphase parity tests passed.');
