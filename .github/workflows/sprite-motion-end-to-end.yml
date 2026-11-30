@@ -7,6 +7,12 @@ on:
       - 'engine/protocol/**'
       - 'benchmarks/sprite-motion-end-to-end.mjs'
       - '.github/workflows/sprite-motion-end-to-end.yml'
+  pull_request:
+    paths:
+      - 'engine/modules/sprite/**'
+      - 'engine/protocol/**'
+      - 'benchmarks/sprite-motion-end-to-end.mjs'
+      - '.github/workflows/sprite-motion-end-to-end.yml'
   workflow_dispatch:
 jobs:
   benchmark:
