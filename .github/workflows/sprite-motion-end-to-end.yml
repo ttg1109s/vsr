@@ -1,0 +1,25 @@
+name: Sprite Motion End-to-End Performance
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'engine/modules/sprite/**'
+      - 'engine/protocol/**'
+      - 'benchmarks/sprite-motion-end-to-end.mjs'
+      - '.github/workflows/sprite-motion-end-to-end.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run end-to-end benchmark
+        run: node benchmarks/sprite-motion-end-to-end.mjs
+      - name: Run Sprite Motion regression tests
+        run: |
+          node tests/phase-e-motion-lut.test.mjs
+          node tests/phase-f-worker-transport.test.mjs
