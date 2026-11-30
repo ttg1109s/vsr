@@ -24,3 +24,5 @@ export * from './RigidBodySolver3D.js';
 
 export * from './MotionLUT.js';
 export * from './motion/index.js';
+
+export * from './performance.js';
