@@ -187,7 +187,7 @@ const CheckTypeHandlers = {
                 actual = runtime.transform?.scale;
             } else return false;
         } else if (c.property === 'state') {
-            if (c.field !== 'active' || typeof c.value !== 'string' || !['==', '!='].includes(c.op)) return false;
+            if (Object.prototype.hasOwnProperty.call(c, 'field') || typeof c.value !== 'string' || !['==', '!='].includes(c.op)) return false;
             // Runtime stores the active state key directly in runtime.state.
             actual = runtime.state;
         } else {
@@ -287,7 +287,7 @@ export const LogicSystem = {
             (c.type === 'item' ? supportedSubtypes.item.includes(c.subtype) && (c.subtype !== 'usage' || typeof c.target === 'string') : true) &&
             (c.type === 'stats' ? supportedSubtypes.stats.includes(c.subtype) && typeof c.target === 'string' && typeof c.property === 'string' && ['current', 'max'].includes(c.field) : true) &&
             (c.type === 'set' ? supportedSubtypes.set.includes(c.subtype) && typeof c.target === 'string' && typeof c.property === 'string' : true) &&
-            (c.type === 'sprite' ? c.subtype === 'sprite' && typeof c.target === 'string' && ['state','layer','position'].includes(c.property) && (c.property === 'state' ? typeof c.value === 'string' && ['==','!='].includes(c.op) && c.field === 'active' : c.property === 'layer' ? typeof c.value === 'number' && !has('field') : typeof c.value === 'number' && ['x','y','z','r','s'].includes(c.field)) : true) &&
+            (c.type === 'sprite' ? c.subtype === 'sprite' && typeof c.target === 'string' && ['state','layer','position'].includes(c.property) && (c.property === 'state' ? typeof c.value === 'string' && ['==','!='].includes(c.op) && !has('field') : c.property === 'layer' ? typeof c.value === 'number' && !has('field') : typeof c.value === 'number' && ['x','y','z','r','s'].includes(c.field)) : true) &&
             (c.type === 'relationship' ? typeof c.target === 'string' && typeof c.character === 'string' && ['has', '!has'].includes(c.op) && typeof c.value === 'string' : true) &&
             (c.type === 'action_count' ? typeof c.target === 'string' && ['normal', 'pass', 'fail', 'pwFailed'].includes(c.phase) : true));
         if (!validShape) return { pass: false, type: 'invalid_requirement' };
