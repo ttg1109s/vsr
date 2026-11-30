@@ -162,19 +162,24 @@ export function createIncrementalBroadphase(bodies,options={}){
  if(!Number.isFinite(config.dt)||config.dt<0||!Number.isFinite(config.cellSize)||config.cellSize<=0||
   !Number.isSafeInteger(config.maxCellsPerBody)||config.maxCellsPerBody<1)throw new TypeError('Invalid broadphase configuration');
  const ordered=config.orderedBodies||[...bodies.values()].sort((a,b)=>a.id.localeCompare(b.id));
- config.orderedBodies=ordered;config.orderedBodyIds=config.orderedBodyIds||ordered.map(body=>body.id);
+ config.orderedBodies=ordered;
+ config.orderedBodyIds=config.orderedBodyIds||ordered.map(body=>body.id);
  let state=createIncrementalState(bodies,config);const result=[];
+ const rebuild=dt=>{
+  config.dt=dt;
+  config.orderedBodyIds=[...bodies.keys()].sort();
+  state=createIncrementalState(bodies,{...config,orderedBodyIds:config.orderedBodyIds});
+ };
  const api={
   update({dt=config.dt,changedBodyIds=null}={}){
    if(!Number.isFinite(dt)||dt<0)throw new TypeError('Invalid broadphase dt');
-   const next={...config,dt};
    if(dt!==config.dt){
-    state=createIncrementalState(bodies,next);config.dt=dt;
+    rebuild(dt);
    }else{
     const changed=changedBodyIds===null?config.orderedBodyIds:[...new Set([...changedBodyIds].map(String))];
     for(const id of changed){
      const body=bodies.get(id);
-     if(body)updateIncrementalBody(state,body,dt,next);
+     if(body)updateIncrementalBody(state,body,dt,config);
      else{
       const range=state.ranges.get(id);
       if(range)for(let x=range.lo[0];x<=range.hi[0];x++)
@@ -191,8 +196,23 @@ export function createIncrementalBroadphase(bodies,options={}){
    return pairMapValues(state.pairs,result);
   },
   invalidate(bodyIds){return api.update({changedBodyIds:bodyIds});},
-  addBody(body){if(!body||typeof body.id!=='string'||!body.id)throw new TypeError('Body id required');if(bodies.has(body.id))throw new Error('Body already exists');bodies.set(body.id,body);state.ids.push(body.id);state.ids.sort();state.neighbors.set(body.id,new Set());updateIncrementalBody(state,body,config.dt,config);return api.getPairs();},
-  removeBody(id){const key=String(id);if(!bodies.has(key))return api.getPairs();removeBodyPairs(state,key);const range=state.ranges.get(key);if(range)for(let x=range.lo[0];x<=range.hi[0];x++)for(let y=range.lo[1];y<=range.hi[1];y++)for(let z=range.lo[2];z<=range.hi[2];z++)removeBucket(state.buckets,x+','+y+','+z,key);bodies.delete(key);state.ids=state.ids.filter(existing=>existing!==key);state.bounds.delete(key);state.ranges.delete(key);state.bodyCells.delete(key);state.fallback.delete(key);state.planes.delete(key);state.oversized.delete(key);state.neighbors.delete(key);state.collisionFlags.delete(key);state.bodyTypes.delete(key);return api.getPairs();},
+  addBody(body){
+   if(!body||typeof body.id!=='string'||!body.id)throw new TypeError('Body id required');
+   if(bodies.has(body.id))throw new Error('Body already exists');
+   bodies.set(body.id,body);state.ids.push(body.id);state.ids.sort();state.neighbors.set(body.id,new Set());
+   updateIncrementalBody(state,body,config.dt,config);return api.getPairs();
+  },
+  removeBody(id){
+   const key=String(id);if(!bodies.has(key))return api.getPairs();
+   removeBodyPairs(state,key);const range=state.ranges.get(key);
+   if(range)for(let x=range.lo[0];x<=range.hi[0];x++)
+    for(let y=range.lo[1];y<=range.hi[1];y++)
+     for(let z=range.lo[2];z<=range.hi[2];z++)removeBucket(state.buckets,x+','+y+','+z,key);
+   bodies.delete(key);state.ids=state.ids.filter(existing=>existing!==key);
+   state.bounds.delete(key);state.ranges.delete(key);state.bodyCells.delete(key);state.fallback.delete(key);
+   state.planes.delete(key);state.oversized.delete(key);state.neighbors.delete(key);
+   state.collisionFlags.delete(key);state.bodyTypes.delete(key);return api.getPairs();
+  },
   getPairs(){return pairMapValues(state.pairs,result);},
   getDiagnostics(){
    let candidatePairs=0;for(const inner of state.pairs.values())candidatePairs+=inner.size;
