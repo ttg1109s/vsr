@@ -88,8 +88,6 @@ export class AuthoritativeSpriteSimulation {
     // This ID order is invariant for the simulation run; reuse it across
     // collision-event iterations instead of copying/sorting the Map keys.
     const ids=[...trajectories.keys()].sort();
-    const diameters=ids.map(id=>Math.max(1,Number(bodies[id]?.radius||0)*2)).sort((a,b)=>a-b);
-    const medianDiameter=diameters.length?diameters[Math.floor((diameters.length-1)/2)]:16;
     const cellSize=Math.max(16,medianDiameter);
     const segments=new Map([...trajectories].map(([id,t])=>[id,t.segments?[...t.segments]:[t]]));
     const positions=new Map(); const velocities=new Map();
