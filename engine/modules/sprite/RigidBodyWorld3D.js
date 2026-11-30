@@ -100,7 +100,7 @@ export class RigidBodyWorld3D {
    // the closure through dynamic-dynamic contacts so newly connected bodies are
    // solved in the same island batch rather than deferred to end-of-step.
    const topologyContacts=new Map();
-   const pairKey=(a,b)=>a.id+'\\0'+b.id;
+   const contactPairKey=(a,b)=>a.id+'\\0'+b.id;
    for(const [pairA,pairB] of freshPairs){
     const a=this.bodies.get(pairA),b=this.bodies.get(pairB);
     if(!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static'||a.type==='sensor'||b.type==='sensor')continue;
