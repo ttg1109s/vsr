@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'engine/modules/sprite/MotionLUT.js'
+      - 'engine/modules/sprite/SpriteSimulationCoordinator3D.js'
       - 'tests/phase-e-motion-lut.test.mjs'
       - '.github/workflows/phase-e-motion-lut.yml'
   workflow_dispatch:
