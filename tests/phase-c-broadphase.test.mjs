@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildSweptBroadphasePairs, createIncrementalBroadphase } from '../engine/modules/sprite/Broadphase3D.js';
-import { canRejectSweptSpherePair3D } from '../engine/modules/sprite/CCD3D.js';
+import { canRejectSweptSpherePair3D, findCCDImpact3D } from '../engine/modules/sprite/CCD3D.js';
 
 function bruteForceReference(bodies, dt) {
   const entries=[...bodies.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(body=>{
@@ -179,6 +179,37 @@ for(let i=0;i<benchmarkRounds;i++){
 expectParity(benchmarkIndex,benchmarkBodies,1,'benchmark scene final parity');
 console.log(`Broadphase microbenchmark (${benchmarkBodies.size} bodies, ${benchmarkRounds} updates): full rebuild ${fullMs.toFixed(2)}ms; incremental single-body invalidation ${incrementalMs.toFixed(2)}ms; ratio ${(fullMs/Math.max(incrementalMs,0.001)).toFixed(2)}x. No performance threshold is asserted.`);
 
+
+
+// Phase D CCD candidate benchmark: compare full solver scan with conservative
+// pruning on a deterministic synthetic sphere-pair workload. This is diagnostic;
+// CI reports timings but does not enforce a speed threshold.
+const ccdBenchmarkPairs=[];
+for(let i=0;i<500;i++){
+ const x=i*12;
+ const a=sphereBody('ca'+i,[x,0,0],[0,0,0],1);
+ // 20% are actual swept collision candidates; the rest have no possible hit.
+ const hit=i%5===0;
+ const b=sphereBody('cb'+i,[x+(hit?5:8),hit?0:3,0],[hit?-5:-2,0,0],1);
+ ccdBenchmarkPairs.push([a,b,1]);
+}
+let baselineImpactCalls=0,prunedImpactCalls=0,prunedPairs=0;
+const ccdRounds=5;
+let ccdBaselineMs=0,ccdPrunedMs=0;
+for(let round=0;round<ccdRounds;round++){
+ let start=performance.now();
+ for(const [a,b,dt] of ccdBenchmarkPairs){findCCDImpact3D(a,b,dt);baselineImpactCalls++;}
+ ccdBaselineMs+=performance.now()-start;
+ start=performance.now();
+ for(const [a,b,dt] of ccdBenchmarkPairs){
+  if(canRejectSweptSpherePair3D(a,b,dt)){prunedPairs++;continue;}
+  findCCDImpact3D(a,b,dt);prunedImpactCalls++;
+ }
+ ccdPrunedMs+=performance.now()-start;
+}
+assert.equal(baselineImpactCalls,ccdBenchmarkPairs.length*ccdRounds,'baseline benchmark scans every pair');
+assert.equal(prunedImpactCalls,baselineImpactCalls-prunedPairs,'pruned benchmark calls CCD only for retained pairs');
+console.log(`Phase D CCD benchmark (${ccdBenchmarkPairs.length} pairs x ${ccdRounds} rounds): baseline solver calls ${baselineImpactCalls}; pruned solver calls ${prunedImpactCalls}; rejected ${prunedPairs} (${(100*prunedPairs/baselineImpactCalls).toFixed(1)}%); baseline ${ccdBaselineMs.toFixed(2)}ms; prune+solver ${ccdPrunedMs.toFixed(2)}ms; ratio ${(ccdBaselineMs/Math.max(ccdPrunedMs,0.001)).toFixed(2)}x. Diagnostic only; no performance threshold.`);
 
 // CCD integration regressions: ensure incremental invalidation does not permit tunneling.
 const { RigidBodyWorld3D } = await import('../engine/modules/sprite/RigidBodyWorld3D.js');
