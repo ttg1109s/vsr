@@ -10,7 +10,7 @@ function bodyBoundRadius(body){const c=body.collider,off=length(v3(c?.offset));i
  if(c.type==='box'&&Array.isArray(c.halfExtents)&&c.halfExtents.every(x=>Number.isFinite(x)&&x>0))return length(c.halfExtents)+off;
  if(c.type==='plane'&&Array.isArray(c.normal)&&c.normal.every(Number.isFinite)&&Number.isFinite(c.offset))return Infinity;return null;}
 function sweptBounds(body,dt){const r=bodyBoundRadius(body);if(r===null||body.physicalStateSampler)return null;const p=v3(body.position),moving=(body.type==='dynamic'&&body.awake)||body.type==='kinematic',end=moving?add(p,body.velocity.map(x=>x*dt)):p;return{min:p.map((x,i)=>Math.min(x,end[i])-r),max:p.map((x,i)=>Math.max(x,end[i])+r),plane:r===Infinity};}
-function overlaps(a,b){return a.min.every((x,i)=>x<=b.max[i]&&a.max[i]>=b.min[i]);}
+function overlaps(a,b){return !!a&&!!b&&a.min.every((x,i)=>x<=b.max[i]&&a.max[i]>=b.min[i]);}
 export function buildSweptBroadphasePairs(bodies,{dt=0,cellSize=4,maxCellsPerBody=2048,orderedBodies=null,orderedBodyIds=null,outPairs=null}={}){if(!Number.isFinite(dt)||dt<0||!Number.isFinite(cellSize)||cellSize<=0||!Number.isSafeInteger(maxCellsPerBody)||maxCellsPerBody<1)throw new TypeError('Invalid broadphase configuration');
  const list=orderedBodies||[...bodies.values()].sort((a,b)=>a.id.localeCompare(b.id)),bounds=new Map(),fallback=new Set(),planes=new Set(),buckets=new Map(),oversized=new Set();
  for(const b of list){const box=sweptBounds(b,dt);if(!box){fallback.add(b.id);continue;}if(box.plane){planes.add(b.id);continue;}bounds.set(b.id,box);const lo=box.min.map(x=>Math.floor(x/cellSize)),hi=box.max.map(x=>Math.floor(x/cellSize)),count=(hi[0]-lo[0]+1)*(hi[1]-lo[1]+1)*(hi[2]-lo[2]+1);if(!Number.isFinite(count)||count>maxCellsPerBody){oversized.add(b.id);continue;}for(let x=lo[0];x<=hi[0];x++)for(let y=lo[1];y<=hi[1];y++)for(let z=lo[2];z<=hi[2];z++){const k=x+','+y+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(b.id);}}
@@ -110,12 +110,23 @@ function updateIncrementalBody(state,body,dt,options){
  }
  const changed=oldFallback!==state.fallback.has(id)||oldOversized!==state.oversized.has(id)||
   oldPlane!==state.planes.has(id)||!sameBounds(old,state.bounds.get(id));
- if(changed){removeBodyPairs(state,id);addBodyPairsToIndex(state,id,options);}
+ if(changed){
+  removeBodyPairs(state,id);
+  addBodyPairsToIndex(state,id,options);
+  // Neighbor pairs can disappear when this body's bound moves away. Revisit
+  // former neighbors to drop stale entries without rebuilding unrelated pairs.
+  const formerNeighbors=state.neighbors.get(id)||new Set();
+  for(const neighbor of formerNeighbors){pairMapDelete(state.pairs,id,neighbor);if(state.neighbors.has(neighbor))state.neighbors.get(neighbor).delete(id);}
+  const current=new Set();
+  for(const inner of state.pairs.values())for(const pair of inner.values())if(pair[0]===id||pair[1]===id)current.add(pair[0]===id?pair[1]:pair[0]);
+  state.neighbors.set(id,current);
+  for(const neighbor of current){let adjacent=state.neighbors.get(neighbor);if(!adjacent)state.neighbors.set(neighbor,adjacent=new Set());adjacent.add(id);}
+ }
 }
 function createIncrementalState(bodies,options){
  const ids=options.orderedBodyIds;
  const state={bodies,ids:[...ids],dt:options.dt,bounds:new Map(),ranges:new Map(),fallback:new Set(),
-  planes:new Set(),oversized:new Set(),buckets:new Map(),bodyCells:new Map(),pairs:new Map()};
+  planes:new Set(),oversized:new Set(),buckets:new Map(),bodyCells:new Map(),pairs:new Map(),neighbors:new Map()};
  for(const id of ids){const body=bodies.get(id);if(body)updateIncrementalBody(state,body,options.dt,options);}
  state.pairs.clear();
  for(const id of ids)addBodyPairsToIndex(state,id,options);
@@ -151,7 +162,7 @@ export function createIncrementalBroadphase(bodies,options={}){
        for(let y=range.lo[1];y<=range.hi[1];y++)
         for(let z=range.lo[2];z<=range.hi[2];z++)removeBucket(state.buckets,x+','+y+','+z,id);
       state.bounds.delete(id);state.ranges.delete(id);state.fallback.delete(id);state.planes.delete(id);
-      state.oversized.delete(id);state.bodyCells.delete(id);removeBodyPairs(state,id);
+      state.oversized.delete(id);state.bodyCells.delete(id);removeBodyPairs(state,id);state.neighbors.delete(id);
       state.ids=state.ids.filter(existing=>existing!==id);
      }
     }
