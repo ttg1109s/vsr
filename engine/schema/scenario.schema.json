@@ -1532,6 +1532,10 @@
             "special"
           ],
           "description": "Requested synthesized Web Audio profile."
+        },
+        "impact_physic": {
+          "type": "boolean",
+          "description": "Per-effect override for motion.impact.physics."
         }
       },
       "additionalProperties": false,
@@ -3385,6 +3389,10 @@
             "replace"
           ],
           "description": "Required for dataType int; forbidden for bool and str. No default."
+        },
+        "impact_physic": {
+          "type": "boolean",
+          "description": "Per-effect override for motion.impact.physics."
         }
       },
       "additionalProperties": false,
