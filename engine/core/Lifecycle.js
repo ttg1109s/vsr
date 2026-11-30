@@ -1,3 +1,4 @@
+import { disposeSpriteSimulationWorker } from '../modules/sprite/SpriteSimulationWorkerBackend.js';
 import {LoaderSystem} from '../modules/Loader.js';
 import {cloneJsonValue} from '../protocol/JsonProtocol.js';
 export const Lifecycle = {
@@ -46,7 +47,7 @@ export const Lifecycle = {
    return {success:true,endingId};
   },
  
-  dispose(){this.clearEffectQueue('all');this.notifications?.reset();this.taskManager?.killAll?.();this.protocol?.publish('engine.disposed',{});this.disposed=true;},
+  dispose(){disposeSpriteSimulationWorker(this);this.clearEffectQueue('all');this.notifications?.reset();this.taskManager?.killAll?.();this.protocol?.publish('engine.disposed',{});this.disposed=true;},
  
   forceUnlock(){
    // Unlock UI/action state without falsifying runner ownership. In-flight queue
