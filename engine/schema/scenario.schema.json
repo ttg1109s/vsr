@@ -5912,11 +5912,22 @@
                   ]
                 },
                 "then": {
-                  "required": ["field"],
+                  "required": [
+                    "field"
+                  ],
                   "properties": {
-                    "field": { "const": "active" },
-                    "value": { "type": "string" },
-                    "op": { "enum": ["==", "!="] }
+                    "field": {
+                      "const": "active"
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "op": {
+                      "enum": [
+                        "==",
+                        "!="
+                      ]
+                    }
                   }
                 }
               },
@@ -6173,10 +6184,22 @@
                   ]
                 },
                 "then": {
-                  "required": ["field"],
+                  "required": [
+                    "field"
+                  ],
                   "properties": {
-                    "field": { "enum": ["x", "y", "z", "r", "s"] },
-                    "value": { "type": "number" }
+                    "field": {
+                      "enum": [
+                        "x",
+                        "y",
+                        "z",
+                        "r",
+                        "s"
+                      ]
+                    },
+                    "value": {
+                      "type": "number"
+                    }
                   }
                 }
               },
@@ -6278,6 +6301,37 @@
                     "required": [
                       "field"
                     ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "property": {
+                      "const": "state"
+                    }
+                  },
+                  "required": [
+                    "property"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "field"
+                  ],
+                  "properties": {
+                    "field": {
+                      "const": "active"
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "op": {
+                      "enum": [
+                        "==",
+                        "!="
+                      ]
+                    }
                   }
                 }
               }
