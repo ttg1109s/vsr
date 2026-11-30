@@ -37,7 +37,7 @@ export class RigidBodyWorld3D {
  constructor({fixedDt=1/120,gravity=[0,-9.81,0],velocityIterations=8,positionIterations=3,sleepLinearThreshold=0.02,sleepAngularThreshold=0.03,sleepDwell=0.5,maxSubsteps=8,dimension='3D',plane='XY',planeOffset=0,dimensionPolicy='project'}={}){
   finitePositive(fixedDt,'fixedDt');if(!Number.isSafeInteger(velocityIterations)||velocityIterations<1)throw new TypeError('velocityIterations must be positive integer');
   this.dimensionProfile=createDimensionProfile({dimension,plane,offset:planeOffset,policy:dimensionPolicy});this.config={fixedDt,gravity:this.dimensionProfile.projectVector(v3(gravity),'gravity'),velocityIterations,positionIterations,sleepLinearThreshold:finitePositive(sleepLinearThreshold,'sleepLinearThreshold',true),sleepAngularThreshold:finitePositive(sleepAngularThreshold,'sleepAngularThreshold',true),sleepDwell:finitePositive(sleepDwell,'sleepDwell',true),maxSubsteps,dimension,plane,planeOffset,dimensionPolicy};
-  this.t=0;this.tick=0;this.bodies=new Map();this.events=[];this.pending=[];this.lastDiagnostics=null;this._sequence=0;
+  this.t=0;this.tick=0;this.bodies=new Map();this._broadphasePairBuffer=[];this.events=[];this.pending=[];this.lastDiagnostics=null;this._sequence=0;
  }
  addBody(spec){const b=makeBody(spec);this.dimensionProfile.constrainBody(b);if(this.bodies.has(b.id))throw new Error(`Duplicate body ${b.id}`);this.bodies.set(b.id,b);return this.getBody(b.id);}
  removeBody(id){return this.bodies.delete(String(id));}
@@ -57,7 +57,7 @@ export class RigidBodyWorld3D {
   for(const b of dyn){b.velocity=add(b.velocity,scale(add(this.config.gravity,scale(b.force,b.invMass)),dt));applyAngularImpulse(b,scale(b.torque,dt));b.velocity=scale(b.velocity,Math.max(0,1-b.linearDamping*dt));b.angularVelocity=scale(b.angularVelocity,Math.max(0,1-b.angularDamping*dt));}
   const collisionEvents=[],ccdEvents=[];
   const orderedBodyIds=orderedBodies.map(b=>b.id);let broadphaseCellSize=4;for(const body of orderedBodies)broadphaseCellSize=Math.max(broadphaseCellSize,body.radius*2);
-  let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:broadphaseCellSize,orderedBodies,orderedBodyIds});
+  let candidatePairs=buildSweptBroadphasePairs(this.bodies,{dt,cellSize:broadphaseCellSize,orderedBodies,orderedBodyIds,outPairs:this._broadphasePairBuffer});
   // Global CCD event loop: advance to the earliest impact, solve it, then
   // recompute candidate TOIs over the remaining portion of this fixed step.
   const ccdBodies=orderedBodies;
