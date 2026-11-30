@@ -88,6 +88,7 @@ function sameBounds(a,b){
 function updateIncrementalBody(state,body,dt,options){
  const id=body.id,old=state.bounds.get(id),oldRange=state.ranges.get(id);
  if(!state.neighbors.has(id))state.neighbors.set(id,new Set());
+ if(!state.collisionFlags.has(id)){state.collisionFlags.set(id,body.collisionEnabled);state.bodyTypes.set(id,body.type);}
  const oldFallback=state.fallback.has(id),oldOversized=state.oversized.has(id),oldPlane=state.planes.has(id);
  if(oldRange){
   for(let x=oldRange.lo[0];x<=oldRange.hi[0];x++)
