@@ -2,7 +2,7 @@ import { serializeRigidBodyCheckpoint, validateRigidBodyCheckpoint } from '../..
 import { createDimensionProfile } from './DimensionProfile.js';
 import { createSphereCollider3D, collider3DWorldGeometry, collideWorldShapes3D, narrowphase3D } from './collider3d.js';
 import { buildSweptBroadphasePairs, createIncrementalBroadphase } from './Broadphase3D.js';
-import { findCCDImpact3D } from './CCD3D.js';
+import { findCCDImpact3D, canRejectSweptSpherePair3D } from './CCD3D.js';
 import { worldInverseInertia, applyAngularImpulse, effectiveMass, buildContactIslands, solveContactIslands } from './RigidBodySolver3D.js';
 /** Deterministic fixed-step 3D-native rigid-body runtime (sphere colliders in v1).
  * Transform convention: position=[x,y,z], orientation=[w,x,y,z] quaternion, time=t seconds.
@@ -77,6 +77,7 @@ export class RigidBodyWorld3D {
 
    let earliest=null;const confirmed=[];
    for(const [pairA,pairB] of freshPairs){const a=this.bodies.get(pairA),b=this.bodies.get(pairB);if(!(a.ccd||b.ccd)||!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static')continue;
+    if(canRejectSweptSpherePair3D(a,b,remaining))continue;
     const impact=findCCDImpact3D(a,b,remaining);
     if(impact.status==='indeterminate'){const key=pairKey(a,b)+'\0'+(impact.reason||'indeterminate');if(!ccdUncertainKeys.has(key)){ccdUncertainKeys.add(key);const uncertainty={type:'ccd-indeterminate',t:this.t+elapsed,bodyA:a.id,bodyB:b.id,pair:impact.pair,reason:impact.reason,interval:impact.interval||null};ccdEvents.push(uncertainty);this.events.push(uncertainty);}continue;}
     if(impact.status!=='confirmed-impact')continue;
