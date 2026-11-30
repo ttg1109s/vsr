@@ -69,7 +69,7 @@ export class RigidBodyWorld3D {
   const advanceWorld=(delta)=>{if(delta<=0)return;for(const body of ccdBodies)if((body.type==='dynamic'&&body.awake)||body.type==='kinematic'){body.position=add(body.position,scale(body.velocity,delta));body.orientation=qintegrate(body.orientation,body.angularVelocity,delta);this.dimensionProfile.constrainBody(body);}};
   const ccdPairHandled=new Set(),ccdEventTimeKeys=new Set(),ccdUncertainKeys=new Set();
   while(remaining>EPS&&impactCount<maxCCDImpacts){
-   const freshPairs=buildSweptBroadphasePairs(this.bodies,{dt:remaining,cellSize:broadphaseCellSize,orderedBodies});for(const pair of freshPairs){const key=pairKeyIds(pair[0],pair[1]);if(!candidatePairMap.has(key))candidatePairMap.set(key,pair);}
+   const freshPairs=buildSweptBroadphasePairs(this.bodies,{dt:remaining,cellSize:broadphaseCellSize,orderedBodies,orderedBodyIds,outPairs:this._broadphasePairBuffer});for(const pair of freshPairs){const key=pairKeyIds(pair[0],pair[1]);if(!candidatePairMap.has(key))candidatePairMap.set(key,pair);}
 
    let earliest=null;const confirmed=[];
    for(const [pairA,pairB] of freshPairs){const a=this.bodies.get(pairA),b=this.bodies.get(pairB);if(!(a.ccd||b.ccd)||!a.collisionEnabled||!b.collisionEnabled||a.type==='static'&&b.type==='static')continue;
