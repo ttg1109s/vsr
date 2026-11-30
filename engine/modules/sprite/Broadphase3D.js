@@ -20,4 +20,153 @@ export function buildSweptBroadphasePairs(bodies,{dt=0,cellSize=4,maxCellsPerBod
  const output=outPairs||[];output.length=0;for(const inner of pairs.values())for(const pair of inner.values())output.push(pair);
  let write=0;for(let read=0;read<output.length;read++){const [a,b]=output[read];if(fallback.has(a)||fallback.has(b)||planes.has(a)||planes.has(b)||oversized.has(a)||oversized.has(b)||overlaps(bounds.get(a),bounds.get(b)))output[write++]=output[read];}output.length=write;
  return output.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));}
+
+const EMPTY_SET=new Set();
+const pairOrder=(a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]);
+function cellRange(bounds,cellSize){
+ const lo=bounds.min.map(x=>Math.floor(x/cellSize)),hi=bounds.max.map(x=>Math.floor(x/cellSize));
+ return{lo,hi,count:(hi[0]-lo[0]+1)*(hi[1]-lo[1]+1)*(hi[2]-lo[2]+1)};
+}
+function pairMapAdd(pairs,bodies,a,b){
+ if(a===b)return;
+ const A=bodies.get(a),B=bodies.get(b);
+ if(!A||!B||!A.collisionEnabled||!B.collisionEnabled||(A.type==='static'&&B.type==='static'))return;
+ const lo=a<b?a:b,hi=a<b?b:a;
+ let inner=pairs.get(lo);if(!inner){inner=new Map();pairs.set(lo,inner);}
+ if(!inner.has(hi))inner.set(hi,[lo,hi]);
+}
+function pairMapDelete(pairs,a,b){
+ const lo=a<b?a:b,hi=a<b?b:a,inner=pairs.get(lo);
+ if(!inner)return;
+ inner.delete(hi);if(!inner.size)pairs.delete(lo);
+}
+function pairMapValues(pairs,out){
+ out.length=0;
+ for(const inner of pairs.values())for(const pair of inner.values())out.push(pair);
+ return out.sort(pairOrder);
+}
+function insertBucket(buckets,key,id){
+ let bucket=buckets.get(key);if(!bucket)buckets.set(key,bucket=new Set());
+ bucket.add(id);
+}
+function removeBucket(buckets,key,id){
+ const bucket=buckets.get(key);if(!bucket)return;
+ bucket.delete(id);if(!bucket.size)buckets.delete(key);
+}
+function addBodyPairsToIndex(state,id,options){
+ const pairs=new Map();
+ const add=(a,b)=>pairMapAdd(pairs,state.bodies,a,b);
+ for(const key of state.bodyCells.get(id)||EMPTY_SET)
+  for(const other of state.buckets.get(key)||EMPTY_SET)add(id,other);
+ if(state.fallback.has(id)||state.oversized.has(id)||state.planes.has(id))
+  for(const other of state.ids)add(id,other);
+ for(const other of state.fallback)add(id,other);
+ for(const other of state.oversized)add(id,other);
+ for(const other of state.planes)add(id,other);
+ for(const [a,b] of pairs.values()){
+  if(state.fallback.has(a)||state.fallback.has(b)||state.planes.has(a)||state.planes.has(b)||
+     state.oversized.has(a)||state.oversized.has(b)||overlaps(state.bounds.get(a),state.bounds.get(b)))
+   pairMapAdd(state.pairs,state.bodies,a,b);
+ }
+}
+function removeBodyPairs(state,id){
+ state.pairs.delete(id);
+ for(const [a,inner] of state.pairs){inner.delete(id);if(!inner.size)state.pairs.delete(a);}
+}
+function sameBounds(a,b){
+ if(a===b)return true;
+ if(!a||!b||a.plane!==b.plane)return false;
+ if(a.plane)return true;
+ return a.min.every((v,i)=>v===b.min[i])&&a.max.every((v,i)=>v===b.max[i]);
+}
+function updateIncrementalBody(state,body,dt,options){
+ const id=body.id,old=state.bounds.get(id),oldRange=state.ranges.get(id);
+ const oldFallback=state.fallback.has(id),oldOversized=state.oversized.has(id),oldPlane=state.planes.has(id);
+ if(oldRange){
+  for(let x=oldRange.lo[0];x<=oldRange.hi[0];x++)
+   for(let y=oldRange.lo[1];y<=oldRange.hi[1];y++)
+    for(let z=oldRange.lo[2];z<=oldRange.hi[2];z++)
+     removeBucket(state.buckets,x+','+y+','+z,id);
+ }
+ state.bounds.delete(id);state.ranges.delete(id);
+ state.fallback.delete(id);state.oversized.delete(id);state.planes.delete(id);state.bodyCells.delete(id);
+ const next=sweptBounds(body,dt);
+ if(!next)state.fallback.add(id);
+ else if(next.plane){state.planes.add(id);state.bounds.set(id,next);}
+ else{
+  state.bounds.set(id,next);
+  const range=cellRange(next,options.cellSize);
+  if(!Number.isFinite(range.count)||range.count>options.maxCellsPerBody)state.oversized.add(id);
+  else{
+   state.ranges.set(id,range);
+   const cells=new Set();
+   for(let x=range.lo[0];x<=range.hi[0];x++)
+    for(let y=range.lo[1];y<=range.hi[1];y++)
+     for(let z=range.lo[2];z<=range.hi[2];z++){
+      const key=x+','+y+','+z;cells.add(key);insertBucket(state.buckets,key,id);
+     }
+   state.bodyCells.set(id,cells);
+  }
+ }
+ const changed=oldFallback!==state.fallback.has(id)||oldOversized!==state.oversized.has(id)||
+  oldPlane!==state.planes.has(id)||!sameBounds(old,state.bounds.get(id));
+ if(changed){removeBodyPairs(state,id);addBodyPairsToIndex(state,id,options);}
+}
+function createIncrementalState(bodies,options){
+ const ids=options.orderedBodyIds;
+ const state={bodies,ids:[...ids],dt:options.dt,bounds:new Map(),ranges:new Map(),fallback:new Set(),
+  planes:new Set(),oversized:new Set(),buckets:new Map(),bodyCells:new Map(),pairs:new Map()};
+ for(const id of ids){const body=bodies.get(id);if(body)updateIncrementalBody(state,body,options.dt,options);}
+ state.pairs.clear();
+ for(const id of ids)addBodyPairsToIndex(state,id,options);
+ return state;
+}
+/**
+ * Stateful broadphase index. Call update after body motion/solver changes, passing
+ * affected IDs. A changed dt invalidates all swept bounds and triggers full rebuild.
+ * Unsupported geometry and oversized bounds retain the all-pairs conservative path.
+ */
+export function createIncrementalBroadphase(bodies,options={}){
+ if(!(bodies instanceof Map))throw new TypeError('Incremental broadphase requires a body Map');
+ const config={dt:options.dt??0,cellSize:options.cellSize??4,maxCellsPerBody:options.maxCellsPerBody??2048,
+  orderedBodies:options.orderedBodies??null,orderedBodyIds:options.orderedBodyIds??null};
+ if(!Number.isFinite(config.dt)||config.dt<0||!Number.isFinite(config.cellSize)||config.cellSize<=0||
+  !Number.isSafeInteger(config.maxCellsPerBody)||config.maxCellsPerBody<1)throw new TypeError('Invalid broadphase configuration');
+ const ordered=config.orderedBodies||[...bodies.values()].sort((a,b)=>a.id.localeCompare(b.id));
+ config.orderedBodies=ordered;config.orderedBodyIds=config.orderedBodyIds||ordered.map(body=>body.id);
+ let state=createIncrementalState(bodies,config);const result=[];
+ const api={
+  update({dt=config.dt,changedBodyIds=null}={}){
+   if(!Number.isFinite(dt)||dt<0)throw new TypeError('Invalid broadphase dt');
+   const next={...config,dt};
+   if(dt!==config.dt){state=createIncrementalState(bodies,next);config.dt=dt;}
+   else{
+    const changed=changedBodyIds===null?config.orderedBodyIds:[...new Set([...changedBodyIds].map(String))];
+    for(const id of changed){
+     const body=bodies.get(id);
+     if(body)updateIncrementalBody(state,body,dt,next);
+     else{
+      const range=state.ranges.get(id);
+      if(range)for(let x=range.lo[0];x<=range.hi[0];x++)
+       for(let y=range.lo[1];y<=range.hi[1];y++)
+        for(let z=range.lo[2];z<=range.hi[2];z++)removeBucket(state.buckets,x+','+y+','+z,id);
+      state.bounds.delete(id);state.ranges.delete(id);state.fallback.delete(id);state.planes.delete(id);
+      state.oversized.delete(id);state.bodyCells.delete(id);removeBodyPairs(state,id);
+      state.ids=state.ids.filter(existing=>existing!==id);
+     }
+    }
+   }
+   return pairMapValues(state.pairs,result);
+  },
+  invalidate(bodyIds){return api.update({changedBodyIds:bodyIds});},
+  getPairs(){return pairMapValues(state.pairs,result);},
+  getDiagnostics(){
+   let candidatePairs=0;for(const inner of state.pairs.values())candidatePairs+=inner.size;
+   return{bodyCount:state.ids.length,bucketCount:state.buckets.size,fallbackBodies:state.fallback.size,
+    oversizedBodies:state.oversized.size,planeBodies:state.planes.size,candidatePairs};
+  }
+ };
+ api.update({changedBodyIds:[]});return api;
+}
+
 export const SweptBroadphase3D={bodyBoundRadius,sweptBounds};
