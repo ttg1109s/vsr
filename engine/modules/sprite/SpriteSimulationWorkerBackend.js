@@ -1,4 +1,4 @@
-import { AuthoritativeSpriteSimulation, serializeSpriteSimulationInput, reviveSpriteSimulationResult, reviveSpriteTrajectory } from './SpriteSimulationWorkerEngine.js';
+import { AuthoritativeSpriteSimulation, serializeSpriteSimulationInput, reviveSpriteSimulationResult } from './SpriteSimulationWorkerEngine.js';
 import { SPRITE_SIMULATION_PROTOCOL_VERSION } from './SpriteSimulationWorker.js';
 export class SpriteSimulationWorkerBackend {
  constructor({workerFactory=()=>new Worker(new URL('./SpriteSimulationWorker.js',import.meta.url),{type:'module',name:'sprite-authoritative-simulation'}),forceSynchronous=false}={}){this.workerFactory=workerFactory;this.forceSynchronous=forceSynchronous;this.worker=null;this.pending=new Map();this.requestId=0;this.frameId=0;this.simulationVersion=0;this.queue=Promise.resolve();this.failed=false;this.disposed=false;}
