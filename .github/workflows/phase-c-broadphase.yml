@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'engine/modules/sprite/Broadphase3D.js'
+      - 'engine/modules/sprite/CCD3D.js'
       - 'engine/modules/sprite/RigidBodyWorld3D.js'
       - 'tests/phase-c-broadphase.test.mjs'
       - '.github/workflows/phase-c-broadphase.yml'

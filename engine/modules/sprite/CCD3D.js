@@ -24,17 +24,22 @@ function angularBound(body){const w=body.angularVelocity||[0,0,0];return len(w)*
  */
 export function canRejectSweptSpherePair3D(a,b,dt){
  if(a.collider?.type!=='sphere'||b.collider?.type!=='sphere')return false;
+ if(!Number.isFinite(dt)||dt<0)return false;
  const p=sub(b.position,a.position),v=sub(b.velocity,a.velocity);
  const r=a.collider.radius+b.collider.radius;
  const c=dot(p,p)-r*r;
  if(c<=0)return false;
  const aa=dot(v,v);
- if(aa<=EPS)return true;
+ if(aa===0)return true;
  const bb=2*dot(p,v),disc=bb*bb-4*aa*c;
- if(disc<0)return true;
- const root=Math.sqrt(Math.max(0,disc));
+ // Near-tangent cases are retained: the tolerance avoids false pruning
+ // caused by floating-point cancellation in the discriminant.
+ const discTolerance=64*Number.EPSILON*(bb*bb+Math.abs(4*aa*c)+1);
+ if(disc<=discTolerance)return false;
+ const root=Math.sqrt(disc);
  const t0=(-bb-root)/(2*aa),t1=(-bb+root)/(2*aa);
- return t1<0||t0>dt;
+ const timeTolerance=64*Number.EPSILON*Math.max(1,Math.abs(t0),Math.abs(t1),dt);
+ return t1 < -timeTolerance || t0 > dt+timeTolerance;
 }
 export function findCCDImpact3D(a,b,dt,{maxIterations=64,tolerance=TOI_TOL}={}) {
  const ga0=geometryAt(a,0),gb0=geometryAt(b,0),initial=narrowphase3D(ga0,gb0);

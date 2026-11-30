@@ -79,6 +79,31 @@ assert.equal(canRejectSweptSpherePair3D(
  sphereBody('right',[10,0,0],[-10,0,0]),1
 ),false,'unsupported shape pairs must fall back to CCD');
 
+// Deterministic property coverage: if the helper prunes, sampled relative
+// trajectories must remain outside the combined sphere radius for [0, dt].
+let pruneSeed=0xD04CC;
+const pruneRandom=()=>{pruneSeed=(pruneSeed*1664525+1013904223)>>>0;return pruneSeed/0x100000000;};
+for(let i=0;i<1000;i++){
+ const p=[(pruneRandom()-.5)*30,(pruneRandom()-.5)*30,(pruneRandom()-.5)*30];
+ const v=[(pruneRandom()-.5)*30,(pruneRandom()-.5)*30,(pruneRandom()-.5)*30];
+ const radiusA=.1+pruneRandom()*2,radiusB=.1+pruneRandom()*2,interval=pruneRandom()*2;
+ const a=sphereBody('pa',[0,0,0],[0,0,0],radiusA),b=sphereBody('pb',p,v,radiusB);
+ if(canRejectSweptSpherePair3D(a,b,interval)){
+  for(let k=0;k<=256;k++){
+   const t=interval*k/256,position=p.map((x,j)=>x+v[j]*t);
+   assert(Math.hypot(...position)>radiusA+radiusB-1e-9,
+    'pruned relative trajectory must not intersect combined sphere');
+  }
+ }
+}
+// Near-tangent trajectories are conservatively retained.
+assert.equal(canRejectSweptSpherePair3D(
+ sphereBody('ta',[0,0,0],[0,0,0]),sphereBody('tb',[5,2,0],[-5,0,0]),1
+),false,'tangent/near-tangent candidate must not be pruned');
+assert.equal(canRejectSweptSpherePair3D(
+ sphereBody('long-a',[0,0,0],[0,0,0]),sphereBody('long-b',[10,0,0],[-1e-8,0,0]),1e10
+),false,'tiny relative velocity over a long interval may still collide');
+
 const dt=1;
 const index=createIncrementalBroadphase(bodies,{dt,cellSize:4,maxCellsPerBody:128});
 expectParity(index,bodies,dt,'initial parity');
