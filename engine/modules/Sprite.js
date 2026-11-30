@@ -310,12 +310,10 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
             let result;
             if (descriptor.impact?.enable === true) {
                 const simulationOptions = { subdivisions: 192, maxCollisionEvents: 16, gravity: engine.src?.config?.physicsWorld?.gravity || [0,0,0] };
-                try {
-                    result = await getSpriteSimulationWorkerBackend(engine).run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 }, simulationOptions);
-                } catch (workerError) {
-                    engine.spriteSimulationWorkerBackend?.dispose?.();
-                    engine.spriteSimulationWorkerBackend = null;
-                    result = new AuthoritativeSpriteSimulation(simulationOptions).run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 });
+                const lifecycleGeneration = engine._lifecycleGeneration || 0;
+                result = await getSpriteSimulationWorkerBackend(engine).run({ bodies, initialTrajectories: trajectoryMap, physicsByBody, startTime: 0 }, simulationOptions);
+                if (lifecycleGeneration !== (engine._lifecycleGeneration || 0)) {
+                    throw new Error('Sprite simulation invalidated by engine reset');
                 }
             } else {
                 result = { startTime: 0, endTime: durationSeconds, collisions: [], segments: new Map([[spriteId, [initialTrajectory]]]), finalPositions: new Map([[spriteId, initialTrajectory.sample(durationSeconds)]]), positionsAtImpact: new Map([[spriteId,startVector]]) };
