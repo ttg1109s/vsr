@@ -29,7 +29,7 @@ const bodies = new Map([
 
 const dt=1;
 const index=createIncrementalBroadphase(bodies,{dt,cellSize:4,maxCellsPerBody:128});
-expectParity(index,bodies,dt,'initial parity');
+console.log('initial diagnostics',index.getDiagnostics(), 'pairs', index.getPairs());\nexpectParity(index,bodies,dt,'initial parity');
 
 for(let step=0;step<25;step++){
   const id=['a','b','d','e'][step%4];
