@@ -35,6 +35,7 @@ export function canRejectSweptSpherePair3D(a,b,dt){
  // Near-tangent cases are retained: the tolerance avoids false pruning
  // caused by floating-point cancellation in the discriminant.
  const discTolerance=64*Number.EPSILON*(bb*bb+Math.abs(4*aa*c)+1);
+ if(disc < -discTolerance)return true;
  if(disc<=discTolerance)return false;
  const root=Math.sqrt(disc);
  const t0=(-bb-root)/(2*aa),t1=(-bb+root)/(2*aa);
