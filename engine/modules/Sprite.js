@@ -100,7 +100,7 @@ export function setSpriteProperty(engine, spriteId, prop, value, motionOverrides
         }
         if (prop === 'position') {
             const incomingLocation=poseLocation(value);
-            if (!incomingLocation || incomingLocation.length < 1 || incomingLocation.length > 3 || incomingLocation.some(v => v !== null && (typeof v !== 'number' || !Number.isFinite(v)))) throw new TypeError('Sprite position requires {location:[x,y,z], transform:[rotate,scale,origin]}.');
+            if (!incomingLocation || incomingLocation.length > 3 || incomingLocation.some(v => v !== null && (typeof v !== 'number' || !Number.isFinite(v)))) throw new TypeError('Sprite position requires [location, transform] tuple; location may be empty or contain 1-3 coordinates.');
             const from = [...(sampledActivePosition || poseLocation(current.position) || poseLocation(definition.position) || [0,0,0])];
             const target = [...from];
             for (let index = 0; index < incomingLocation.length; index++) if (incomingLocation[index] !== null) target[index] = incomingLocation[index];
