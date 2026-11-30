@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateAdaptiveMotionSamples, sampleMotionTrack } from '../engine/modules/sprite/MotionLUT.js';
+import { SpriteSimulationCoordinator3D } from '../engine/modules/sprite/SpriteSimulationCoordinator3D.js';
+assert.equal(typeof SpriteSimulationCoordinator3D, 'function', 'adaptive LUT coordinator integration module loads');
 
 const sample=t=>({p:[t*t,Math.sin(t),0],v:[2*t,Math.cos(t),0],q:[Math.cos(t/2),0,0,Math.sin(t/2)],w:[0,0,1],s:[1+t*.1,1,1]});
 const boundaries=[0.25,0.5,0.75];
