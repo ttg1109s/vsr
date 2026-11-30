@@ -144,7 +144,10 @@ function createIncrementalState(bodies,options){
  for(const id of ids){const body=bodies.get(id);if(body)updateIncrementalBody(state,body,options.dt,options);}
  state.pairs.clear();
  state.neighbors.clear();
- for(const id of ids){state.neighbors.set(id,new Set());addBodyPairsToIndex(state,id,options);}
+ for(const id of ids)state.neighbors.set(id,new Set());
+ const initialPairs=buildSweptBroadphasePairs(bodies,{dt:options.dt,cellSize:options.cellSize,
+  maxCellsPerBody:options.maxCellsPerBody,orderedBodyIds:ids});
+ for(const [a,b] of initialPairs)pairMapAdd(state.pairs,bodies,a,b);
  for(const inner of state.pairs.values())for(const pair of inner.values()){
   state.neighbors.get(pair[0])?.add(pair[1]);
   state.neighbors.get(pair[1])?.add(pair[0]);
