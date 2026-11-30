@@ -206,10 +206,10 @@ export function deserializeSpriteSimulationInput(dto) {
  return {bodies:dto.bodies,physicsByBody:dto.physicsByBody||{},startTime:dto.startTime||0,initialTrajectories:new Map(dto.trajectories.map(([id,segs])=>[id,reviveSegments(segs)]))};
 }
 export function serializeSpriteSimulationResult(result) {
- return {...result,segments:result.segments.map(([id,segs])=>[id,segs.map(s=>({type:s.type,segmentId:s.segmentId,startTime:s.startTime,endTime:s.endTime,duration:s.duration,initialPosition:s.initialPosition,initialVelocity:s.initialVelocity,acceleration:s.acceleration,linearDamping:s.linearDamping||0,finalPosition:s.finalPosition||null,finalVelocity:s.finalVelocity||null,completion:s.completion||null}))])};
+ return {...result,segments:result.segments.map(([id,segs])=>[id,segs.map(s=>({type:s.type,segmentId:s.segmentId,startTime:s.startTime,endTime:s.endTime,duration:s.duration,points:s.points||null,easingName:s.easingName||null,initialPosition:s.initialPosition||null,initialVelocity:s.initialVelocity||null,acceleration:s.acceleration||null,linearDamping:s.linearDamping||0,finalPosition:s.finalPosition||null,finalVelocity:s.finalVelocity||null,completion:s.completion||null}))])};
 }
 export function reviveSpriteSimulationResult(dto) {
- const segments=dto.segments.map(([id,segs])=>[id,segs.map(s=>s.type==='physics'?reviveSegments([s])[0]:s)]);
+ const segments=dto.segments.map(([id,segs])=>[id,reviveSegments(segs)]);
  return {...dto,segments:new Map(segments),finalPositions:new Map(dto.finalPositions),positionsAtImpact:new Map(dto.positionsAtImpact),velocitiesAtImpact:new Map(dto.velocitiesAtImpact)};
 }
 
