@@ -70,8 +70,14 @@ function addBodyPairsToIndex(state,id,options){
  }
 }
 function removeBodyPairs(state,id){
- state.pairs.delete(id);
- for(const [a,inner] of state.pairs){inner.delete(id);if(!inner.size)state.pairs.delete(a);}
+ const adjacent=state.neighbors.get(id)||EMPTY_SET;
+ for(const neighbor of adjacent){
+  const lo=neighbor<id?neighbor:id,hi=neighbor<id?id:neighbor;
+  const inner=state.pairs.get(lo);
+  if(inner){inner.delete(hi);if(!inner.size)state.pairs.delete(lo);}
+  state.neighbors.get(neighbor)?.delete(id);
+ }
+ state.neighbors.set(id,new Set());
 }
 function sameBounds(a,b){
  if(a===b)return true;
@@ -119,12 +125,6 @@ function updateIncrementalBody(state,body,dt,options){
   const current=new Set();
   for(const inner of state.pairs.values())for(const pair of inner.values()){
    if(pair[0]===id||pair[1]===id)current.add(pair[0]===id?pair[1]:pair[0]);
-  }
-  const former=state.neighbors.get(id)||new Set();
-  for(const neighbor of former)if(!current.has(neighbor)){
-   const lo=neighbor<id?neighbor:id,hi=neighbor<id?id:neighbor,inner=state.pairs.get(lo);
-   if(inner){inner.delete(hi);if(!inner.size)state.pairs.delete(lo);}
-   state.neighbors.get(neighbor)?.delete(id);
   }
   state.neighbors.set(id,current);
   for(const neighbor of current){
@@ -187,8 +187,8 @@ export function createIncrementalBroadphase(bodies,options={}){
    return pairMapValues(state.pairs,result);
   },
   invalidate(bodyIds){return api.update({changedBodyIds:bodyIds});},
-  addBody(body){if(!body||typeof body.id!=='string'||!body.id)throw new TypeError('Body id required');if(bodies.has(body.id))throw new Error('Body already exists');bodies.set(body.id,body);state.ids.push(body.id);state.ids.sort();updateIncrementalBody(state,body,config.dt,config);return api.getPairs();},
-  removeBody(id){const key=String(id);if(!bodies.delete(key))return api.getPairs();api.update({changedBodyIds:[key]});return api.getPairs();},
+  addBody(body){if(!body||typeof body.id!=='string'||!body.id)throw new TypeError('Body id required');if(bodies.has(body.id))throw new Error('Body already exists');bodies.set(body.id,body);state.ids.push(body.id);state.ids.sort();state.neighbors.set(body.id,new Set());updateIncrementalBody(state,body,config.dt,config);return api.getPairs();},
+  removeBody(id){const key=String(id);if(!bodies.has(key))return api.getPairs();removeBodyPairs(state,key);const range=state.ranges.get(key);if(range)for(let x=range.lo[0];x<=range.hi[0];x++)for(let y=range.lo[1];y<=range.hi[1];y++)for(let z=range.lo[2];z<=range.hi[2];z++)removeBucket(state.buckets,x+','+y+','+z,key);bodies.delete(key);state.ids=state.ids.filter(existing=>existing!==key);state.bounds.delete(key);state.ranges.delete(key);state.bodyCells.delete(key);state.fallback.delete(key);state.planes.delete(key);state.oversized.delete(key);state.neighbors.delete(key);return api.getPairs();},
   getPairs(){return pairMapValues(state.pairs,result);},
   getDiagnostics(){
    let candidatePairs=0;for(const inner of state.pairs.values())candidatePairs+=inner.size;
