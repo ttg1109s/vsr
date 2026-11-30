@@ -1407,10 +1407,6 @@
             "$ref": "#/definitions/requirement_check"
           }
         },
-        "duration": {
-          "type": "number",
-          "description": "Thời lượng hiệu ứng (giây), dùng cho type=vfx."
-        },
         "notify": {
           "type": "boolean",
           "description": "Có hiển thị toast khi effect này chạy hay không."
@@ -1533,9 +1529,173 @@
           ],
           "description": "Requested synthesized Web Audio profile."
         },
+        "motion": {
+          "type": "boolean",
+          "description": "Per-effect override of Sprite motion.enable; only valid for set/sprite position and does not mutate Sprite configuration."
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Per-effect override of Sprite motion duration in milliseconds."
+        },
+        "easing": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "ease_in",
+            "ease_out",
+            "ease_in_out",
+            "sin_in",
+            "sin_out",
+            "sin_in_out",
+            "step"
+          ],
+          "description": "Per-effect override of Sprite motion easing."
+        },
+        "falling": {
+          "oneOf": [
+            {
+              "type": "boolean",
+              "description": "Legacy shorthand. true enables default Falling continuation; false disables."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "enable": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "maxDuration": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 20
+                },
+                "maxTicks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 24000
+                },
+                "fixedDt": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 0.008333333333333333
+                },
+                "restLinearThreshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "default": 0.05
+                },
+                "restAngularThreshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "default": 0.05
+                },
+                "restDwell": {
+                  "type": "number",
+                  "minimum": 0,
+                  "default": 0.5
+                },
+                "stopWhenResting": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "environment": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "enum": [
+                          "plane",
+                          "sphere",
+                          "box"
+                        ]
+                      },
+                      "position": {
+                        "$ref": "#/definitions/vec3"
+                      },
+                      "normal": {
+                        "$ref": "#/definitions/vec3"
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "radius": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "halfExtents": {
+                        "$ref": "#/definitions/vec3"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "world": {
+                  "type": "object",
+                  "properties": {
+                    "gravity": {
+                      "$ref": "#/definitions/vec3"
+                    },
+                    "dimension": {
+                      "enum": [
+                        "2D",
+                        "3D"
+                      ]
+                    },
+                    "plane": {
+                      "enum": [
+                        "XY",
+                        "XZ",
+                        "YZ"
+                      ]
+                    },
+                    "planeOffset": {
+                      "type": "number"
+                    },
+                    "velocityIterations": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "positionIterations": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "terminalPolicy": {
+                  "enum": [
+                    "supported-and-resting",
+                    "simulation-limit",
+                    "manual"
+                  ],
+                  "default": "supported-and-resting"
+                },
+                "sampleEveryTicks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Falling phase configuration. Legacy boolean is supported; object form controls authoritative Falling simulation."
+        },
+        "impact": {
+          "type": "boolean",
+          "description": "Per-effect override of Sprite motion.impact.enable."
+        },
         "impact_physic": {
           "type": "boolean",
-          "description": "Per-effect override for motion.impact.physics."
+          "description": "Per-effect override of Sprite motion.impact.physics."
         }
       },
       "additionalProperties": false,
@@ -3140,6 +3300,62 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "set"
+              },
+              "subtype": {
+                "const": "sprite"
+              },
+              "property": {
+                "const": "position"
+              }
+            },
+            "required": [
+              "type",
+              "subtype",
+              "property"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "motion"
+                  ]
+                },
+                {
+                  "required": [
+                    "duration"
+                  ]
+                },
+                {
+                  "required": [
+                    "easing"
+                  ]
+                },
+                {
+                  "required": [
+                    "falling"
+                  ]
+                },
+                {
+                  "required": [
+                    "impact"
+                  ]
+                },
+                {
+                  "required": [
+                    "impact_physic"
+                  ]
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -3240,10 +3456,6 @@
           "items": {
             "$ref": "#/definitions/requirement_check"
           }
-        },
-        "duration": {
-          "type": "number",
-          "description": "Thời lượng hiệu ứng (giây), dùng cho type=vfx."
         },
         "notify": {
           "type": "boolean",
@@ -3390,9 +3602,173 @@
           ],
           "description": "Required for dataType int; forbidden for bool and str. No default."
         },
+        "motion": {
+          "type": "boolean",
+          "description": "Per-effect override of Sprite motion.enable; only valid for set/sprite position and does not mutate Sprite configuration."
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Per-effect override of Sprite motion duration in milliseconds."
+        },
+        "easing": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "ease_in",
+            "ease_out",
+            "ease_in_out",
+            "sin_in",
+            "sin_out",
+            "sin_in_out",
+            "step"
+          ],
+          "description": "Per-effect override of Sprite motion easing."
+        },
+        "falling": {
+          "oneOf": [
+            {
+              "type": "boolean",
+              "description": "Legacy shorthand. true enables default Falling continuation; false disables."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "enable": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "maxDuration": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 20
+                },
+                "maxTicks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 24000
+                },
+                "fixedDt": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 0.008333333333333333
+                },
+                "restLinearThreshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "default": 0.05
+                },
+                "restAngularThreshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "default": 0.05
+                },
+                "restDwell": {
+                  "type": "number",
+                  "minimum": 0,
+                  "default": 0.5
+                },
+                "stopWhenResting": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "environment": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "shape": {
+                        "enum": [
+                          "plane",
+                          "sphere",
+                          "box"
+                        ]
+                      },
+                      "position": {
+                        "$ref": "#/definitions/vec3"
+                      },
+                      "normal": {
+                        "$ref": "#/definitions/vec3"
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "radius": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "halfExtents": {
+                        "$ref": "#/definitions/vec3"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "world": {
+                  "type": "object",
+                  "properties": {
+                    "gravity": {
+                      "$ref": "#/definitions/vec3"
+                    },
+                    "dimension": {
+                      "enum": [
+                        "2D",
+                        "3D"
+                      ]
+                    },
+                    "plane": {
+                      "enum": [
+                        "XY",
+                        "XZ",
+                        "YZ"
+                      ]
+                    },
+                    "planeOffset": {
+                      "type": "number"
+                    },
+                    "velocityIterations": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "positionIterations": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "terminalPolicy": {
+                  "enum": [
+                    "supported-and-resting",
+                    "simulation-limit",
+                    "manual"
+                  ],
+                  "default": "supported-and-resting"
+                },
+                "sampleEveryTicks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Falling phase configuration. Legacy boolean is supported; object form controls authoritative Falling simulation."
+        },
+        "impact": {
+          "type": "boolean",
+          "description": "Per-effect override of Sprite motion.impact.enable."
+        },
         "impact_physic": {
           "type": "boolean",
-          "description": "Per-effect override for motion.impact.physics."
+          "description": "Per-effect override of Sprite motion.impact.physics."
         }
       },
       "additionalProperties": false,
@@ -5199,6 +5575,62 @@
                 }
               }
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "set"
+              },
+              "subtype": {
+                "const": "sprite"
+              },
+              "property": {
+                "const": "position"
+              }
+            },
+            "required": [
+              "type",
+              "subtype",
+              "property"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "motion"
+                  ]
+                },
+                {
+                  "required": [
+                    "duration"
+                  ]
+                },
+                {
+                  "required": [
+                    "easing"
+                  ]
+                },
+                {
+                  "required": [
+                    "falling"
+                  ]
+                },
+                {
+                  "required": [
+                    "impact"
+                  ]
+                },
+                {
+                  "required": [
+                    "impact_physic"
+                  ]
+                }
+              ]
+            }
           }
         }
       ]
