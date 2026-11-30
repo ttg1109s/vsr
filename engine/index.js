@@ -16,3 +16,5 @@ export { STATE_SCHEMA } from './state/schema.js';
 export { createUtils, TaskManager, Loop } from './utils.js';
 
 export { MotionLifecycle, FallingPhase, normalizeMotionState, createMotionPhaseResult, finalizeMotionLifecycle } from './modules/sprite/motion/index.js';
+
+export { SpritePerformanceRecorder, createSpritePerformanceRecorder, enableSpritePerformanceInstrumentation, disableSpritePerformanceInstrumentation, getSpritePerformanceSnapshot } from './modules/sprite/performance.js';
