@@ -5912,10 +5912,11 @@
                   ]
                 },
                 "then": {
+                  "required": ["field"],
                   "properties": {
-                    "value": {
-                      "type": "string"
-                    }
+                    "field": { "const": "active" },
+                    "value": { "type": "string" },
+                    "op": { "enum": ["==", "!="] }
                   }
                 }
               },
@@ -6149,14 +6150,15 @@
               },
               "field": {
                 "enum": [
+                  "active",
                   "x",
                   "y",
-                  "z"
+                  "z",
+                  "r",
+                  "s"
                 ]
               },
-              "value": {
-                "type": "number"
-              }
+              "value": {}
             },
             "allOf": [
               {
@@ -6171,13 +6173,10 @@
                   ]
                 },
                 "then": {
-                  "required": [
-                    "field"
-                  ],
+                  "required": ["field"],
                   "properties": {
-                    "value": {
-                      "type": "number"
-                    }
+                    "field": { "enum": ["x", "y", "z", "r", "s"] },
+                    "value": { "type": "number" }
                   }
                 }
               },
