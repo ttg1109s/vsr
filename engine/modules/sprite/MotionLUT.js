@@ -33,12 +33,35 @@ export function sampleMotionTrack(track,time,{interpolation='linear'}={}){
 }
 function hermite(p0,v0,p1,v1,dt,u){const u2=u*u,u3=u2*u,h00=2*u3-3*u2+1,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;return p0.map((x,i)=>h00*x+h10*dt*v0[i]+h01*p1[i]+h11*dt*v1[i]);}
 function hermiteDerivative(p0,v0,p1,v1,dt,u){const u2=u*u,h00=(6*u2-6*u)/dt,h10=3*u2-4*u+1,h01=(-6*u2+6*u)/dt,h11=3*u2-2*u;return p0.map((x,i)=>h00*x+h10*v0[i]+h01*p1[i]+h11*v1[i]);}
-/** Adaptive samples a continuous trajectory using midpoint reconstruction error; exact boundaries are retained. */
-export function generateAdaptiveMotionSamples({sample,velocity=null,startTime,endTime,positionTolerance=1e-3,velocityTolerance=1e-2,maxSamples=4096,minInterval=1e-6,boundaries=[]}={}){
- if(typeof sample!=='function'||!finite(startTime)||!finite(endTime)||endTime<startTime||positionTolerance<=0||maxSamples<2)throw new TypeError('Invalid adaptive sampling configuration');
- const times=[...new Set([startTime,endTime,...boundaries.filter(t=>finite(t)&&t>startTime&&t<endTime)])].sort((a,b)=>a-b),cache=new Map();const get=t=>{if(!cache.has(t)){const raw=sample(t);cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v:velocity?velocity(t):raw.v??raw.velocity,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));}return cache.get(t);};
- const refine=(a,b,depth=0)=>{if(cache.size>=maxSamples||b-a<=minInterval||depth>40)return;const m=(a+b)/2,A=get(a),B=get(b),M=get(m),approx=interpolationApprox(A,B,m,'linear');const ep=distance(M.p,approx.p),ev=M.v&&approx.v?distance(M.v,approx.v):0;if(ep>positionTolerance||(velocityTolerance>0&&ev>velocityTolerance)){refine(a,m,depth+1);refine(m,b,depth+1);}};
- for(const t of times)get(t);for(let i=1;i<times.length;i++)refine(times[i-1],times[i]);return [...cache.values()].sort((a,b)=>a.t-b.t);
+/** Adaptive presentation sampling. Mandatory boundaries are never dropped; the sample budget
+ * applies to optional refinement only. Error is measured against midpoint reconstruction.
+ * Physics remains authoritative and is not modified by this sampler.
+ */
+export function generateAdaptiveMotionSamples({
+ sample,velocity=null,startTime,endTime,positionTolerance=1e-3,velocityTolerance=1e-2,
+ scaleTolerance=1e-3,rotationTolerance=1e-3,maxSamples=4096,minInterval=1e-6,
+ boundaries=[],interpolation='linear'
+}={}){
+ if(typeof sample!=='function'||!finite(startTime)||!finite(endTime)||endTime<startTime||
+   !(positionTolerance>0)||!(scaleTolerance>0)||!(rotationTolerance>0)||
+   !Number.isInteger(maxSamples)||maxSamples<2||!(minInterval>0)||
+   !['linear','hermite'].includes(interpolation))throw new TypeError('Invalid adaptive sampling configuration');
+ const mandatory=[...new Set([startTime,endTime,...boundaries.filter(t=>finite(t)&&t>=startTime&&t<=endTime)])].sort((a,b)=>a-b);
+ const cache=new Map(),get=t=>{if(!cache.has(t)){const raw=sample(t);cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v:velocity?velocity(t):raw.v??raw.velocity,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));}return cache.get(t);};
+ for(const t of mandatory)get(t);
+ const optionalBudget=Math.max(0,maxSamples-mandatory.length),refinementBudget={remaining:optionalBudget};
+ const qAngle=(a,b)=>{const dot=Math.abs(a.reduce((sum,x,i)=>sum+x*b[i],0));return 2*Math.acos(Math.max(-1,Math.min(1,dot)));};
+ const refine=(a,b,depth=0)=>{
+   if(refinementBudget.remaining<=0||b-a<=minInterval||depth>40)return;
+   const m=(a+b)/2;if(cache.has(m))return;
+   const A=get(a),B=get(b),M=get(m),approx=interpolationApprox(A,B,m,interpolation);
+   const ep=distance(M.p,approx.p),ev=M.v&&approx.v?distance(M.v,approx.v):0,
+     es=distance(M.s,lerp(A.s,B.s,.5)),er=qAngle(M.q, normQuat(lerp(A.q,B.q,.5)));
+   if(ep<=positionTolerance&&(velocityTolerance<=0||ev<=velocityTolerance)&&es<=scaleTolerance&&er<=rotationTolerance)return;
+   refinementBudget.remaining--;refine(a,m,depth+1);refine(m,b,depth+1);
+ };
+ for(let i=1;i<mandatory.length;i++)refine(mandatory[i-1],mandatory[i]);
+ return [...cache.values()].sort((a,b)=>a.t-b.t);
 }
 function interpolationApprox(A,B,t,mode='linear'){const u=(t-A.t)/(B.t-A.t),dt=B.t-A.t;return{p:mode==='hermite'&&A.v&&B.v?hermite(A.p,A.v,B.p,B.v,dt,u):lerp(A.p,B.p,u),v:A.v&&B.v?lerp(A.v,B.v,u):undefined};}
 export class MotionLUTPlayer{
