@@ -1,15 +1,16 @@
 import {AuthoritativeSpriteSimulation,serializeSpriteSimulationInput,reviveSpriteSimulationResult} from './SpriteSimulationWorkerEngine.js';
 import {SPRITE_SIMULATION_PROTOCOL_VERSION} from './SpriteSimulationWorker.js';
 export class SpriteSimulationWorkerBackend{
- constructor({workerFactory=()=>new Worker(new URL('./SpriteSimulationWorker.js',import.meta.url),{type:'module',name:'sprite-authoritative-simulation'}),forceSynchronous=false}={}){
-  this.workerFactory=workerFactory;this.forceSynchronous=forceSynchronous;this.worker=null;this.pending=new Map();this.requestId=0;this.frameId=0;this.simulationVersion=0;this.queue=Promise.resolve();this.failed=false;this.disposed=false;this.generation=0;
+ constructor({workerFactory,forceSynchronous=false}={}){
+  this.hasInjectedWorkerFactory=typeof workerFactory==='function';
+  this.workerFactory=workerFactory||(()=>new Worker(new URL('./SpriteSimulationWorker.js',import.meta.url),{type:'module',name:'sprite-authoritative-simulation'}));this.forceSynchronous=forceSynchronous;this.worker=null;this.pending=new Map();this.requestId=0;this.frameId=0;this.simulationVersion=0;this.queue=Promise.resolve();this.failed=false;this.disposed=false;this.generation=0;
  }
  #fallback(input,options){return new AuthoritativeSpriteSimulation(options).run(input);}
  #settle(e,method,value){if(e.settled)return;e.settled=true;e[method](value);}
  #terminate(){const w=this.worker;this.worker=null;try{w?.terminate?.();}catch{}}
  #fail(error){this.failed=true;this.#terminate();for(const e of this.pending.values())this.#settle(e,'reject',error);this.pending.clear();}
  #ensureWorker(){
-  if(this.worker)return this.worker;if(this.forceSynchronous||this.failed||this.disposed||typeof Worker==='undefined')return null;
+  if(this.worker)return this.worker;if(this.forceSynchronous||this.failed||this.disposed||(!this.hasInjectedWorkerFactory&&typeof Worker==='undefined'))return null;
   try{const w=this.workerFactory();w.addEventListener('message',e=>this.#onMessage(e.data));w.addEventListener('error',e=>this.#fail(new Error(e.message||'Sprite Worker error')));w.addEventListener('messageerror',()=>this.#fail(new Error('Sprite Worker messageerror')));this.worker=w;return w;}catch{this.failed=true;return null;}
  }
  #onMessage(m){
@@ -17,9 +18,9 @@ export class SpriteSimulationWorkerBackend{
   if(e.generation!==this.generation){this.pending.delete(m.requestId);this.#settle(e,'reject',new Error('Sprite simulation invalidated by reset'));return;}
   if(m.protocolVersion!==SPRITE_SIMULATION_PROTOCOL_VERSION||m.frameId!==e.frameId||m.simulationVersion!==e.simulationVersion){this.pending.delete(m.requestId);this.#settle(e,'reject',new Error('Invalid or stale Sprite simulation response'));return;}
   this.pending.delete(m.requestId);
-  if(m.type==='error'){this.#fail(new Error(m.error?.message||'Sprite Worker simulation failed'));return;}
-  if(m.type!=='result'){this.#fail(new Error('Unexpected Sprite simulation response'));return;}
-  try{this.#settle(e,'resolve',reviveSpriteSimulationResult(m.result));}catch(error){this.#fail(new Error(`Malformed Sprite simulation result: ${error.message}`));}
+  if(m.type==='error'){const error=new Error(m.error?.message||'Sprite Worker simulation failed');this.#settle(e,'reject',error);this.#fail(error);return;}
+  if(m.type!=='result'){const error=new Error('Unexpected Sprite simulation response');this.#settle(e,'reject',error);this.#fail(error);return;}
+  try{this.#settle(e,'resolve',reviveSpriteSimulationResult(m.result));}catch(error){const wrapped=new Error(`Malformed Sprite simulation result: ${error.message}`);this.#settle(e,'reject',wrapped);this.#fail(wrapped);}
  }
  run(input,options={}){
   const generation=this.generation;
