@@ -49,14 +49,20 @@ function buildBroadPhasePairs(ids, trajectories, bodies, startTime, endTime) {
     for(let x=lo[0];x<=hi[0];x++)for(let y=lo[1];y<=hi[1];y++)for(let z=lo[2];z<=hi[2];z++)cells.push(`${x},${y},${z}`);
     ranges.set(id,cells);for(const key of cells){if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(id);}
   }
-  const pairs=new Set();
+  // IDs are sorted once by the caller. Keep pair ordering without allocating,
+  // sorting, joining and then splitting a temporary two-element array.
+  const pairs=new Map();
   const eligible=(a,b)=>a!==b&&bodies[a]?.collisionEnabled!==false&&bodies[b]?.collisionEnabled!==false&&bodies[a]?.layer===bodies[b]?.layer;
-  const addPair=(a,b)=>{if(!eligible(a,b))return;pairs.add([a,b].sort().join('|'));};
+  const addPair=(a,b)=>{
+    if(!eligible(a,b))return;
+    const first=a<b?a:b,second=a<b?b:a,key=`${first}|${second}`;
+    if(!pairs.has(key))pairs.set(key,[first,second]);
+  };
   for(const bucket of buckets.values())for(let i=0;i<bucket.length;i++)for(let j=i+1;j<bucket.length;j++)addPair(bucket[i],bucket[j]);
   const oversized=[...ranges].filter(([,cells])=>cells===null).map(([id])=>id);
   for(const id of [...oversized,...fallback])for(const other of ids)addPair(id,other);
   // Bucket co-membership is only a candidate. Reject non-overlapping analytic bounds before CCD.
-  return [...pairs].map(key=>key.split('|')).filter(([a,b])=>{
+  return [...pairs.values()].filter(([a,b])=>{
     const boundsA=boundsById.get(a),boundsB=boundsById.get(b);
     if(!boundsA||!boundsB)return true;
     const ra=Math.max(0,Number(bodies[a]?.radius||0)),rb=Math.max(0,Number(bodies[b]?.radius||0));
@@ -79,6 +85,9 @@ export class AuthoritativeSpriteSimulation {
     let endTime=Math.max(startTime,...[...initialTrajectories.values()].map(t=>Number(t.endTime??startTime)));
     if(endTime<=startTime)endTime=startTime+this.options.timeEpsilon;
     const trajectories=new Map(initialTrajectories);
+    // This ID order is invariant for the simulation run; reuse it across
+    // collision-event iterations instead of copying/sorting the Map keys.
+    const ids=[...trajectories.keys()].sort();
     const segments=new Map([...trajectories].map(([id,t])=>[id,t.segments?[...t.segments]:[t]]));
     const positions=new Map(); const velocities=new Map();
     const collisions=[]; const lastCollisionTimeByPair=new Map(); const lastCollisionNormalByPair=new Map(); const indeterminatePairs=[];
@@ -89,11 +98,10 @@ export class AuthoritativeSpriteSimulation {
     const profileStart=globalThis.performance?.now?.()??Date.now();
     while(true){
       let earliest=null;
-      const ids=[...trajectories.keys()].sort();
       const candidatePairs=buildBroadPhasePairs(ids,trajectories,bodies,cursor,endTime);
       profiler.iterations++;profiler.broadphasePairs+=candidatePairs.length;
       for(const [a,b] of candidatePairs){
-        const key=`${a}|${b}`;
+        const key=a<b?`${a}|${b}`:`${b}|${a}`;
         const lastTime=lastCollisionTimeByPair.get(key);
         let pairSearchStart=Math.max(cursor,lastTime===undefined?cursor:lastTime+this.options.timeEpsilon*20);
         const bodyA=bodies[a],bodyB=bodies[b];
