@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict';
 import { buildSweptBroadphasePairs, createIncrementalBroadphase } from '../engine/modules/sprite/Broadphase3D.js';
 
+function bruteForceReference(bodies, dt) {
+  const entries=[...bodies.values()].sort((a,b)=>a.id.localeCompare(b.id)).map(body=>{
+    const collider=body.collider,offset=collider?.offset||[0,0,0],offsetRadius=Math.hypot(...offset);
+    let radius=null,plane=false;
+    if(collider?.type==='sphere'&&Number.isFinite(collider.radius)&&collider.radius>0)radius=collider.radius+offsetRadius;
+    else if(collider?.type==='ellipsoid'&&Array.isArray(collider.radii)&&collider.radii.every(x=>Number.isFinite(x)&&x>0))radius=Math.hypot(...collider.radii)+offsetRadius;
+    else if(collider?.type==='box'&&Array.isArray(collider.halfExtents)&&collider.halfExtents.every(x=>Number.isFinite(x)&&x>0))radius=Math.hypot(...collider.halfExtents)+offsetRadius;
+    else if(collider?.type==='plane'&&Array.isArray(collider.normal)&&collider.normal.every(Number.isFinite)&&Number.isFinite(collider.offset))plane=true;
+    const fallback=(radius===null&&!plane)||!!body.physicalStateSampler;
+    const moving=(body.type==='dynamic'&&body.awake)||body.type==='kinematic';
+    const end=moving?body.position.map((x,i)=>x+body.velocity[i]*dt):body.position;
+    const bounds=radius!==null?{min:body.position.map((x,i)=>Math.min(x,end[i])-radius),max:body.position.map((x,i)=>Math.max(x,end[i])+radius)}:null;
+    return{body,plane,fallback,bounds};
+  });
+  const pairs=[];
+  for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
+    const A=entries[i],B=entries[j],a=A.body,b=B.body;
+    if(!a.collisionEnabled||!b.collisionEnabled||(a.type==='static'&&b.type==='static'))continue;
+    let conservative=A.fallback||B.fallback||A.plane||B.plane;
+    if(!conservative&&A.bounds&&B.bounds)conservative=A.bounds.min.every((x,k)=>x<=B.bounds.max[k]&&A.bounds.max[k]>=B.bounds.min[k]);
+    if(conservative)pairs.push([a.id,b.id]);
+  }
+  return pairs;
+}
+
+
 const pairSet = pairs => pairs.map(([a,b]) => `${a}\0${b}`).sort();
 const expectParity = (index, bodies, dt, label) => {
   const actual = index.getPairs();
