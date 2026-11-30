@@ -187,3 +187,10 @@ export function reviveSpriteSimulationResult(dto) {
  const segments=dto.segments.map(([id,segs])=>[id,segs.map(s=>s.type==='physics'?reviveSegments([s])[0]:s)]);
  return {...dto,segments:new Map(segments),finalPositions:new Map(dto.finalPositions),positionsAtImpact:new Map(dto.positionsAtImpact),velocitiesAtImpact:new Map(dto.velocitiesAtImpact)};
 }
+
+export function reviveSpriteTrajectory(dto) {
+ if(dto?.type==='physics') return reviveSegments([dto])[0];
+ if(dto?.type==='bezier-chain') return reviveSegments(dto.segments);
+ if(dto?.type==='bezier') return reviveSegments([dto])[0];
+ throw new TypeError('Unsupported Sprite trajectory DTO');
+}
