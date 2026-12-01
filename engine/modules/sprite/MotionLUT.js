@@ -39,7 +39,7 @@ function hermiteDerivative(p0,v0,p1,v1,dt,u){const u2=u*u,h00=(6*u2-6*u)/dt,h10=
 export function generateAdaptiveMotionSamples({
  sample,velocity=null,startTime,endTime,positionTolerance=1e-3,velocityTolerance=1e-2,
  scaleTolerance=1e-3,rotationTolerance=1e-3,maxSamples=4096,minInterval=1e-6,
- maxDepth=40,boundaries=[],interpolation='linear',diagnostics=null
+ maxDepth=40,boundaries=[],interpolation='linear',diagnostics=null,accuracyPolicy='throw'
 }={}){
  const validTolerance=x=>Number.isFinite(x)&&x>0;
  if(typeof sample!=='function'||!finite(startTime)||!finite(endTime)||endTime<startTime||
@@ -47,14 +47,16 @@ export function generateAdaptiveMotionSamples({
    !(velocityTolerance===null||velocityTolerance===undefined||velocityTolerance===0||validTolerance(velocityTolerance))||
    !Number.isInteger(maxSamples)||maxSamples<2||!finite(minInterval)||minInterval<=0||
    !Number.isInteger(maxDepth)||maxDepth<0||
-   !['linear','hermite'].includes(interpolation))throw new TypeError('Invalid adaptive sampling configuration');
+   !['linear','hermite'].includes(interpolation)||!['throw','return'].includes(accuracyPolicy))throw new TypeError('Invalid adaptive sampling configuration');
  const mandatory=[...new Set([startTime,endTime,...boundaries.filter(t=>finite(t)&&t>=startTime&&t<=endTime)])].sort((a,b)=>a-b);
  const cache=new Map();
  let evaluationCount=0;
  const get=t=>{
    if(!cache.has(t)){
      const raw=sample(t);evaluationCount++;
-     cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v:velocity?velocity(t):raw.v??raw.velocity,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));
+     if(!raw||typeof raw!=='object')throw new TypeError(`Motion sampler must return an object at t=${t}`);
+     const v=velocity?velocity(t):raw.v??raw.velocity;
+     cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));
    }
    return cache.get(t);
  };
@@ -75,7 +77,7 @@ export function generateAdaptiveMotionSamples({
  const refine=(a,b,depth=0)=>{
    const A=get(a),B=get(b),dt=b-a;
    // Probe first: short intervals are not marked unresolved if they already meet tolerance.
-   const probes=[a+dt*.25,a+dt*.5,a+dt*.75];
+   const probes=Array.from({length:7},(_,i)=>a+dt*(i+1)/8);
    let worst={score:0};
    for(const t of probes){
      const actual=get(t),err=errorAt(A,B,t,actual);
@@ -91,8 +93,9 @@ export function generateAdaptiveMotionSamples({
    refine(m,b,depth+1);
  };
  for(let i=1;i<mandatory.length;i++)refine(mandatory[i-1],mandatory[i]);
+ const status=unresolved.length?'accuracy-unmet':'accuracy-met';
  if(diagnostics&&typeof diagnostics==='object'){
-   diagnostics.status=unresolved.length?'accuracy-unmet':'accuracy-met';
+   diagnostics.status=status;
    diagnostics.mandatorySamples=mandatory.length;
    diagnostics.optionalSamples=optionalUsed;
    diagnostics.totalSamples=stored.size;
@@ -100,7 +103,15 @@ export function generateAdaptiveMotionSamples({
    diagnostics.unresolvedIntervals=unresolved;
    diagnostics.maxSamplesExceededByMandatory=mandatory.length>maxSamples;
  }
- return [...stored.values()].sort((a,b)=>a.t-b.t);
+ if(unresolved.length&&accuracyPolicy==='throw'){
+   const first=unresolved[0];
+   const error=new RangeError(`Adaptive motion sampling failed to meet accuracy tolerance (${unresolved.length} unresolved interval(s); first ${first.startTime}..${first.endTime}, ${first.reason})`);
+   error.code='MOTION_LUT_ACCURACY_UNMET';error.unresolvedIntervals=unresolved;error.diagnostics=diagnostics&&typeof diagnostics==='object'?diagnostics:undefined;
+   throw error;
+ }
+ const result=[...stored.values()].sort((a,b)=>a.t-b.t);
+ if(status==='accuracy-unmet')Object.defineProperty(result,'accuracyStatus',{value:status,enumerable:false});
+ return result;
 }
 function interpolateQuaternion(a,b,u){
  let q=b.slice(),qa=a.slice();
