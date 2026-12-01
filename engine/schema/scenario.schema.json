@@ -2492,14 +2492,23 @@
                                         "maxItems": 3,
                                         "items": [
                                           {
-                                            "type": "number"
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
                                           },
                                           {
-                                            "type": "number",
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ],
                                             "exclusiveMinimum": 0
                                           },
                                           {
-                                            "type": "string"
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
                                           }
                                         ]
                                       }
