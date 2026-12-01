@@ -1,0 +1,64 @@
+{
+  "benchmark": "sprite-motion-lut-only-payload-estimate",
+  "runtime": {
+    "node": "v22.16.0",
+    "platform": "linux",
+    "arch": "x64",
+    "cpuCount": null
+  },
+  "config": {
+    "bodies": 32,
+    "ticks": 120,
+    "profiles": [
+      "sparse",
+      "collision-heavy",
+      "ccd-heavy"
+    ],
+    "sampleEveryTicks": 4
+  },
+  "note": "Coordinator full payload vs LUT-only playback DTO comparison. This is a structural estimate, not an exact before/after Sprite descriptor measurement.",
+  "rows": [
+    {
+      "profile": "sparse",
+      "bodies": 32,
+      "ticks": 120,
+      "completion": "failed",
+      "watchdogExceeded": true,
+      "simulationAndLUTMs": 132.008135,
+      "coordinatorPayloadBytes": 251832,
+      "motionLUTBytes": 16957,
+      "motionPlaybackDtoBytes": 24986,
+      "playbackVsCoordinatorPayloadReductionPercent": 90.08,
+      "sourceSamples": 1023,
+      "adaptiveSamples": 99
+    },
+    {
+      "profile": "collision-heavy",
+      "bodies": 32,
+      "ticks": 120,
+      "completion": "failed",
+      "watchdogExceeded": true,
+      "simulationAndLUTMs": 201.284512,
+      "coordinatorPayloadBytes": 1752507,
+      "motionLUTBytes": 1296982,
+      "motionPlaybackDtoBytes": 1309756,
+      "playbackVsCoordinatorPayloadReductionPercent": 25.26,
+      "sourceSamples": 1023,
+      "adaptiveSamples": 4083
+    },
+    {
+      "profile": "ccd-heavy",
+      "bodies": 32,
+      "ticks": 120,
+      "completion": "failed",
+      "watchdogExceeded": true,
+      "simulationAndLUTMs": 232.96936499999998,
+      "coordinatorPayloadBytes": 1503346,
+      "motionLUTBytes": 1137968,
+      "motionPlaybackDtoBytes": 1147780,
+      "playbackVsCoordinatorPayloadReductionPercent": 23.65,
+      "sourceSamples": 1023,
+      "adaptiveSamples": 4675
+    }
+  ]
+}

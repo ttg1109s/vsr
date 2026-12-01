@@ -1,0 +1,152 @@
+{
+  "test": "phase-g-worker-parity-and-benchmark",
+  "runtime": {
+    "node": "v22.16.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "config": {
+    "scenarios": 9,
+    "repeats": 5,
+    "warmup": 2,
+    "sizes": [
+      8,
+      16,
+      24
+    ],
+    "profiles": [
+      "sparse",
+      "collision-heavy",
+      "ccd-heavy"
+    ],
+    "options": {
+      "subdivisions": 24,
+      "maxCollisionEvents": 4,
+      "gravity": [
+        0,
+        -9.81,
+        0
+      ],
+      "timeEpsilon": 0.000001
+    }
+  },
+  "results": [
+    {
+      "bodies": 8,
+      "profile": "sparse",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.20151900000000467,
+      "syncP95Ms": 0.3078570000000127,
+      "workerWarmMedianMs": 0.6589780000000047,
+      "workerWarmP95Ms": 1.006243000000012,
+      "collisions": 0,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 8,
+      "profile": "collision-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 216.25098500000013,
+      "syncP95Ms": 238.00954199999978,
+      "workerWarmMedianMs": 223.43559400000004,
+      "workerWarmP95Ms": 248.1165500000002,
+      "collisions": 3,
+      "indeterminatePairs": 6,
+      "simulationStatus": "indeterminate"
+    },
+    {
+      "bodies": 8,
+      "profile": "ccd-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.5239080000001195,
+      "syncP95Ms": 0.5778869999999188,
+      "workerWarmMedianMs": 0.8436109999997825,
+      "workerWarmP95Ms": 1.4355199999999968,
+      "collisions": 4,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 16,
+      "profile": "sparse",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.1948589999997239,
+      "syncP95Ms": 0.20242000000007465,
+      "workerWarmMedianMs": 0.512670000000071,
+      "workerWarmP95Ms": 0.6795179999999164,
+      "collisions": 0,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 16,
+      "profile": "collision-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 379.6642060000004,
+      "syncP95Ms": 412.69082400000116,
+      "workerWarmMedianMs": 399.9013159999995,
+      "workerWarmP95Ms": 417.07345499999974,
+      "collisions": 4,
+      "indeterminatePairs": 10,
+      "simulationStatus": "collision-event-limit"
+    },
+    {
+      "bodies": 16,
+      "profile": "ccd-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.8252040000006673,
+      "syncP95Ms": 1.2822830000004615,
+      "workerWarmMedianMs": 1.910955000001195,
+      "workerWarmP95Ms": 2.0065669999985403,
+      "collisions": 4,
+      "indeterminatePairs": 0,
+      "simulationStatus": "collision-event-limit"
+    },
+    {
+      "bodies": 24,
+      "profile": "sparse",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.22437300000092364,
+      "syncP95Ms": 0.4960449999998673,
+      "workerWarmMedianMs": 0.6963319999995292,
+      "workerWarmP95Ms": 1.324704999999085,
+      "collisions": 0,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 24,
+      "profile": "collision-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 506.506073999999,
+      "syncP95Ms": 555.9742249999999,
+      "workerWarmMedianMs": 518.0046220000004,
+      "workerWarmP95Ms": 546.0002370000002,
+      "collisions": 4,
+      "indeterminatePairs": 10,
+      "simulationStatus": "collision-event-limit"
+    },
+    {
+      "bodies": 24,
+      "profile": "ccd-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 1.2889329999998154,
+      "syncP95Ms": 1.3710140000002866,
+      "workerWarmMedianMs": 1.9141139999992447,
+      "workerWarmP95Ms": 6.62986500000261,
+      "collisions": 4,
+      "indeterminatePairs": 0,
+      "simulationStatus": "collision-event-limit"
+    }
+  ]
+}

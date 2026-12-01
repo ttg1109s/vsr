@@ -67,11 +67,11 @@ export class JsonClientProtocolEventProcessor {
         try { validateSpriteMotionLifecycle(message.payload); client.emit({ type: 'sprite.motion.lifecycle', lifecycle: structuredClone(message.payload), eventId: message.eventId, sequence }); }
         catch (error) { client.emit({ type: 'sprite.motion.lifecycle.invalid', payload: structuredClone(message.payload), error, eventId: message.eventId, sequence }); }
       }
-      if (['presentation.sprite.simulation','presentation.sprite.simulation.v3','presentation.sprite.trajectory.v3','presentation.sprite.trajectory.v2'].includes(message.event)) {
+      if (['presentation.sprite.simulation','presentation.sprite.motion-playback'].includes(message.event)) {
         try { const normalized = normalizeSpriteProtocol(message.payload); validateSpriteProtocol(normalized); client.emit({ type: 'sprite.protocol', sprite: structuredClone(normalized), eventId: message.eventId, sequence }); }
         catch (error) { client.emit({ type: 'sprite.protocol.invalid', payload: structuredClone(message.payload), error, eventId: message.eventId, sequence }); }
       }
-      if (message.event === 'presentation.sprite.trajectory.cancelled' && typeof message.payload.spriteId === 'string' && typeof message.payload.motionId === 'string') {
+      if (message.event === 'presentation.sprite.motion.cancelled' && typeof message.payload.spriteId === 'string' && typeof message.payload.motionId === 'string') {
         client.emit({ type: 'sprite.trajectory.cancelled', cancellation: structuredClone(message.payload), eventId: message.eventId, sequence });
       }
       client.emit({ type: 'event', event: message });

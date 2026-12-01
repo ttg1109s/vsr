@@ -1,6 +1,6 @@
-import { cloneJsonValue } from '../protocol/JsonProtocol.js';
+import { cloneJsonValue, validateMotionPlaybackProtocol } from '../protocol/JsonProtocol.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 const RUNTIME_KEYS = ['effectQueue', 'isSyncQueueRunning', 'isAsyncQueueRunning', 'pausedBackgroundTasks'];
 
 export function createSaveEnvelope(engine) {
@@ -90,7 +90,7 @@ function validateSaveShape(save) {
       (typeof save.pendingPasswordAction !== 'object' || Array.isArray(save.pendingPasswordAction))) {
     throw new TypeError('Save pendingPasswordAction must be an object or null.');
   }
-  if (save.activeSpriteMotions !== undefined && (!Array.isArray(save.activeSpriteMotions) || save.activeSpriteMotions.some(item=>!item||typeof item!=='object'||typeof item.motionId!=='string'||typeof item.trajectoryId!=='string'||!item.descriptor?.trajectories))) throw new TypeError('Save activeSpriteMotions is invalid.');
+  if (save.activeSpriteMotions !== undefined && (!Array.isArray(save.activeSpriteMotions) || save.activeSpriteMotions.some(item=>{if(!item||typeof item!=='object'||typeof item.motionId!=='string'||typeof item.trajectoryId!=='string'||!item.sourceTrajectories||typeof item.sourceTrajectories!=='object'||Array.isArray(item.sourceTrajectories))return true;try{validateMotionPlaybackProtocol(item.descriptor);return false;}catch{return true;}}))) throw new TypeError('Save activeSpriteMotions is invalid.');
   if (save.completedSpriteMotions !== undefined && (!Array.isArray(save.completedSpriteMotions) || save.completedSpriteMotions.some(id=>typeof id!=='string'))) throw new TypeError('Save completedSpriteMotions is invalid.');
   if (save.completedSpriteMotionIdentities !== undefined && (!save.completedSpriteMotionIdentities||typeof save.completedSpriteMotionIdentities!=='object'||Array.isArray(save.completedSpriteMotionIdentities)||Object.values(save.completedSpriteMotionIdentities).some(identity=>!identity||typeof identity.spriteId!=='string'||typeof identity.trajectoryId!=='string'))) throw new TypeError('Save completedSpriteMotionIdentities is invalid.');
   if (save.pendingSpriteMotionEndHooks !== undefined && (!save.pendingSpriteMotionEndHooks||typeof save.pendingSpriteMotionEndHooks!=='object'||Array.isArray(save.pendingSpriteMotionEndHooks)||Object.values(save.pendingSpriteMotionEndHooks).some(item=>!item||!Array.isArray(item.effects)||!item.context||!item.completion||!Array.isArray(item.committedSprites)||(item.startedIndexes!==undefined&&!Array.isArray(item.startedIndexes))||(item.completedIndexes!==undefined&&!Array.isArray(item.completedIndexes))))) throw new TypeError('Save pendingSpriteMotionEndHooks is invalid.');

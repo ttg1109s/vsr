@@ -1,5 +1,33 @@
 import {normalizeScenario} from '../schema/scenario.js';
 import { COMMUNICATION_SENDER_ID, UNKNOWN_SENDER_ID } from '../modules/chat/systemSenders.js';
+
+const COMPLETED_SPRITE_MOTION_RETENTION = 2048;
+export function pruneCompletedSpriteMotionIdentities(engine) {
+  engine.completedSpriteMotions ||= new Set();
+  engine.completedSpriteMotionIdentities ||= new Map();
+  engine.pendingSpriteMotionEndHooks ||= new Map();
+  // Reconcile legacy/restored cache entries so the set and identity map stay paired.
+  for (const motionId of engine.completedSpriteMotions) {
+    if (!engine.completedSpriteMotionIdentities.has(motionId)) engine.completedSpriteMotions.delete(motionId);
+  }
+  for (const motionId of engine.completedSpriteMotionIdentities.keys()) {
+    if (!engine.completedSpriteMotions.has(motionId)) engine.completedSpriteMotions.add(motionId);
+  }
+  while (engine.completedSpriteMotionIdentities.size > COMPLETED_SPRITE_MOTION_RETENTION) {
+    const oldest = engine.completedSpriteMotionIdentities.keys().next().value;
+    if (oldest === undefined) break;
+    // Failed end hooks must remain retryable and keep their dedup identity.
+    if (engine.pendingSpriteMotionEndHooks.has(oldest)) {
+      const identity = engine.completedSpriteMotionIdentities.get(oldest);
+      engine.completedSpriteMotionIdentities.delete(oldest);
+      engine.completedSpriteMotionIdentities.set(oldest, identity);
+      if ([...engine.completedSpriteMotionIdentities.keys()].every(id => engine.pendingSpriteMotionEndHooks.has(id))) break;
+      continue;
+    }
+    engine.completedSpriteMotionIdentities.delete(oldest);
+    engine.completedSpriteMotions.delete(oldest);
+  }
+}
 export const ProtocolCommands = {
   registerProtocolCommands(){
    this.protocol.registerCommand('engine.init',async payload=>{if(!payload.script||typeof payload.script!=='object')throw new TypeError('engine.init requires payload.script.');await this.init(payload.script,{enterScene:payload.enterScene!==false});return{initialized:!!this.src,sceneEntered:!!this.api.engine.state.get('sceneId'),entryScene:this.src?.meta?.entryScene??null};});
@@ -56,10 +84,10 @@ export const ProtocolCommands = {
     if(!sprite)return{success:false,reason:'sprite_not_found'};
     return this.handleAction(sprite.action,payload.uniqueId||`${sceneId}_${routerId}_${payload.spriteId}`);
    });
-   this.protocol.registerCommand('sprite.motion.presentation.ack', async payload => {
-    const required=['spriteId','motionId','trajectoryId','status','lastSegmentId','presentedThroughTime','presentedSegmentIds'];
-    if(required.some(key=>payload[key]===undefined)||payload.status!=='completed')throw new TypeError('sprite.motion.presentation.ack requires identity, completed status, lastSegmentId and presentedThroughTime.');
-    if(typeof payload.spriteId!=='string'||typeof payload.motionId!=='string'||typeof payload.trajectoryId!=='string'||typeof payload.lastSegmentId!=='string'||!Number.isFinite(payload.presentedThroughTime)||!Array.isArray(payload.presentedSegmentIds)||payload.presentedSegmentIds.some(id=>typeof id!=='string'))throw new TypeError('Invalid Sprite trajectory presentation ACK.');
+   this.protocol.registerCommand('sprite.motion.playback.ack', async payload => {
+    const required=['spriteId','motionId','trajectoryId','status','presentedThroughTime','presentedTrackIds'];
+    if(required.some(key=>payload[key]===undefined)||payload.status!=='completed')throw new TypeError('sprite.motion.playback.ack requires identity, completed status, presentedTrackIds and terminal time.');
+    if(typeof payload.spriteId!=='string'||typeof payload.motionId!=='string'||typeof payload.trajectoryId!=='string'||!Number.isFinite(payload.presentedThroughTime)||!Array.isArray(payload.presentedTrackIds)||payload.presentedTrackIds.some(id=>typeof id!=='string'))throw new TypeError('Invalid Sprite Motion-LUT playback ACK.');
     this.completedSpriteMotions ||= new Set();
     this.completedSpriteMotionIdentities ||= new Map();
     this.pendingSpriteMotionEndHooks ||= new Map();
@@ -71,7 +99,8 @@ export const ProtocolCommands = {
         try{
           if(pending.effects.length)await this.processRunnables(pending.effects,{...pending.context,skipRunnableIndexes:new Set([...(pending.startedIndexes||[]),...(pending.completedIndexes||[])]),hookLedgerRoot:true,onRunnableStart:async index=>{pending.startedIndexes ||= [];if(!pending.startedIndexes.includes(index)){pending.startedIndexes.push(index);pending.lastStartedIndex=index;}},onRunnableComplete:async index=>{pending.completedIndexes ||= [];if(!pending.completedIndexes.includes(index))pending.completedIndexes.push(index);pending.lastCompletedIndex=index;}},true);
           this.pendingSpriteMotionEndHooks.delete(payload.motionId);
-          this.protocol.publish('presentation.sprite.trajectory.completed',pending.completion);
+          pruneCompletedSpriteMotionIdentities(this);
+          this.protocol.publish('presentation.sprite.motion.completed',pending.completion);
           return{success:true,duplicate:true,endHookRetried:true,committedSprites:pending.committedSprites};
         }catch(error){return{success:false,reason:'end_hook_failed',retryable:true,message:error?.message||String(error)};}
       }
@@ -79,8 +108,8 @@ export const ProtocolCommands = {
     }
     const active=this.activeSpriteMotions?.get(payload.spriteId);
     if(!active||active.motionId!==payload.motionId||active.trajectoryId!==payload.trajectoryId)return{success:false,reason:'stale_ack'};
-    const requiredSegments=active.descriptor.presentation?.requiredSegments||[];
-    if(!requiredSegments.includes(payload.lastSegmentId)||requiredSegments.some(id=>!payload.presentedSegmentIds.includes(id)))return{success:false,reason:'invalid_segment_ack'};
+    const requiredTracks=active.descriptor.presentation?.requiredTracks||[];
+    if(requiredTracks.some(id=>!payload.presentedTrackIds.includes(id))||payload.presentedTrackIds.some(id=>!requiredTracks.includes(id)))return{success:false,reason:'invalid_track_ack'};
     if(payload.presentedThroughTime+1e-6<active.endTime)return{success:false,reason:'presentation_incomplete',requiredTime:active.endTime};
     const state=this.api.engine.state;
     const entries=Object.entries(active.finalPositions||{});
@@ -96,14 +125,17 @@ export const ProtocolCommands = {
     const sprite=this.src?.sprite?.[payload.spriteId];
     const effects=Array.isArray(sprite?.motion?.effect?.end)?sprite.motion.effect.end:[];
     const completion={spriteId:payload.spriteId,motionId:payload.motionId,trajectoryId:payload.trajectoryId,reason:'presentation-completed',terminalReason:active.descriptor.motionLifecycle?.terminalReason||null,presentedThroughTime:payload.presentedThroughTime};
-    const context={spriteId:payload.spriteId,motionId:payload.motionId,trajectoryId:payload.trajectoryId,hook:'motion.end',reason:'presentation-completed',impacts:active.descriptor.impacts||[],operationIdBase:`sprite:${payload.motionId}:${payload.trajectoryId}:motion.end`,operationLedger:this.spriteOperationLedger};
+    const context={spriteId:payload.spriteId,motionId:payload.motionId,trajectoryId:payload.trajectoryId,hook:'motion.end',reason:'presentation-completed',impacts:active.impacts||[],operationIdBase:`sprite:${payload.motionId}:${payload.trajectoryId}:motion.end`,operationLedger:this.spriteOperationLedger};
     if(effects.length){
       const pendingHook={effects,context,completion,committedSprites:entries.map(([id])=>id),startedIndexes:[],completedIndexes:[]};
       this.pendingSpriteMotionEndHooks.set(payload.motionId,pendingHook);
       try{await this.processRunnables(effects,{...context,hookLedgerRoot:true,onRunnableStart:async index=>{if(!pendingHook.startedIndexes.includes(index))pendingHook.startedIndexes.push(index);},onRunnableComplete:async index=>{if(!pendingHook.completedIndexes.includes(index))pendingHook.completedIndexes.push(index);}},true);this.pendingSpriteMotionEndHooks.delete(payload.motionId);}
       catch(error){return{success:false,reason:'end_hook_failed',retryable:true,committed:true,message:error?.message||String(error),committedSprites:entries.map(([id])=>id)};}
     }
-    this.protocol.publish('presentation.sprite.trajectory.completed',completion);
+    // ACK completion releases the engine-owned source trajectories and playback descriptor;
+    // the client owns its playback data independently. Keep only bounded dedup metadata.
+    pruneCompletedSpriteMotionIdentities(this);
+    this.protocol.publish('presentation.sprite.motion.completed',completion);
     return{success:true,reason:'presentation-completed',committedSprites:entries.map(([id])=>id)};
    });
    this.protocol.registerCommand('action.trigger',async payload=>{

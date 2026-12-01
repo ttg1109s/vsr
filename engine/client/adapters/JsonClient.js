@@ -8,8 +8,8 @@ import { JsonClientTimeline } from './JsonClientTimeline.js';
 import { JsonClientCommandDispatcher } from './JsonClientCommandDispatcher.js';
 import { JsonClientSnapshotSynchronizer } from './JsonClientSnapshotSynchronizer.js';
 import { JsonClientProtocolEventProcessor } from './JsonClientProtocolEventProcessor.js';
-import { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, sampleSpriteTrajectoryV2, getSpriteTrajectoryAck, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle, createSpriteMotionLifecyclePlayer, sampleSpriteMotionLifecycle } from './JsonClientMotion.js';
-export { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, sampleSpriteTrajectoryV2, getSpriteTrajectoryAck, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle, createSpriteMotionLifecyclePlayer, sampleSpriteMotionLifecycle } from './JsonClientMotion.js';
+import { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, getSpriteMotionPlaybackAck, createSpriteMotionPlaybackPlayer, sampleSpriteMotionPlayback, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle } from './JsonClientMotion.js';
+export { evaluateSpriteEasing, sampleSpriteTransformTrajectoryV2, getSpriteMotionPlaybackAck, createSpriteMotionPlaybackPlayer, sampleSpriteMotionPlayback, createSpriteMotionLUTPlayer, sampleSpriteMotionLUT, validateSpriteMotionLifecycle } from './JsonClientMotion.js';
 
 
 const deepEqualTimeline = (a, b) => {
@@ -192,9 +192,10 @@ export class JsonClient {
   triggerAction(actionId, uniqueId) { return this.dispatch('action.trigger', { actionId, uniqueId }); }
   triggerSprite(spriteId, uniqueId) { return this.dispatch('sprite.trigger', { spriteId, uniqueId }); }
   validateSpriteMotionLifecycle(payload) { return validateSpriteMotionLifecycle(payload); }
-  createSpriteMotionLifecyclePlayer(payload) { return createSpriteMotionLifecyclePlayer(payload); }
-  sampleSpriteMotionLifecycle(payload, time) { return sampleSpriteMotionLifecycle(payload, time); }
-  acknowledgeSpriteTrajectory(payload) { return this.dispatch('sprite.motion.presentation.ack', payload); }
+  createSpriteMotionPlaybackPlayer(payload) { return createSpriteMotionPlaybackPlayer(payload); }
+  sampleSpriteMotionPlayback(payload, time) { return sampleSpriteMotionPlayback(payload, time); }
+  getSpriteMotionPlaybackAck(payload, presentedThroughTime, presentedTrackIds) { return getSpriteMotionPlaybackAck(payload, presentedThroughTime, presentedTrackIds); }
+  acknowledgeSpriteMotionPlayback(payload) { return this.dispatch('sprite.motion.playback.ack', payload); }
   markActionRead(uniqueId) { return this.dispatch('action.markAsRead', { uniqueId }); }
   openChatThread(contactId, chatId) { return this.dispatch('chat.open', { contactId, chatId }); }
   nextChat() { return this.dispatch('chat.next'); }

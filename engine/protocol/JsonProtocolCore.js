@@ -44,7 +44,7 @@ export class JsonProtocol{
  }
  publish(type,payload={}){
   if(typeof type!=='string'||!type.trim()||!payload||typeof payload!=='object'||Array.isArray(payload))throw new TypeError('Invalid event envelope.');
-  if(type==='presentation.sprite.simulation'){payload=normalizeSpriteProtocol(payload);validateSpriteProtocol(payload);}
+  if(type==='presentation.sprite.simulation'||type==='presentation.sprite.motion-playback'){payload=normalizeSpriteProtocol(payload);validateSpriteProtocol(payload);}
   const sequence=++this.eventSequence,safe=cloneJsonValue(payload);
   const event={protocol:'vsr',protocolVersion:this.protocolVersion,type:'event',engineId:this.engineId,protocolEpoch:this.epoch,eventId:id('evt',sequence),sequence,revision:this.stateRevision,stateRevision:this.stateRevision,timestamp:new Date().toISOString(),event:type,payload:safe??{}};
   this.eventLog.push(event);if(this.eventLog.length>this.maxEvents)this.eventLog.shift();

@@ -1,4 +1,4 @@
-import { adaptSpriteTrajectory, validateMotionLifecycleProtocol } from '../protocol/JsonProtocol.js';
+import { adaptMotionPlayback, serializeMotionPlayback, validateMotionLifecycleProtocol } from '../protocol/JsonProtocol.js';
 import { getSpriteSimulationWorkerBackend } from './sprite/SpriteSimulationWorkerBackend.js';
 // Runtime Sprite operations. Effect syntax is resolved in effect/Strategies.js.
 function poseLocation(value) { return Array.isArray(value?.location) ? value.location : Array.isArray(value) && Array.isArray(value[0]) ? value[0] : Array.isArray(value) ? value : null; }
@@ -253,7 +253,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
             const previous = engine.activeSpriteMotions.get(spriteId);
             if (previous) {
                 engine.activeSpriteMotions.delete(spriteId);
-                engine.protocol?.publish?.('presentation.sprite.trajectory.cancelled', {
+                engine.protocol?.publish?.('presentation.sprite.motion.cancelled', {
                     spriteId, motionId: previous.motionId, trajectoryId: previous.trajectoryId,
                     replacedBy: descriptor?.motionId ?? null, reason: descriptor ? 'superseded' : 'teleport'
                 });
@@ -287,7 +287,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
                 const activeOther=engine.activeSpriteMotions.get(otherId);
                 if(activeOther&&otherId!==spriteId){
                     const elapsed=Math.max(0,(Date.now()-(activeOther.startedAt||Date.now()))/1000);
-                    const serialized=activeOther.descriptor.trajectories?.[otherId];
+                    const serialized=activeOther.sourceTrajectories?.[otherId];
                     const sampled=sampleSerializedSegments(serialized,elapsed);
                     if(sampled){otherVector=sampled.position;otherVelocity=sampled.velocity;otherPosition=sampled.position;
                         
@@ -373,7 +373,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
                 const impactPosition=result.positionsAtImpact.get(affectedId);
                 if(activeAffected){
                     engine.activeSpriteMotions.delete(affectedId);
-                    engine.protocol?.publish?.('presentation.sprite.trajectory.cancelled',{spriteId:affectedId,motionId:activeAffected.motionId,trajectoryId:activeAffected.trajectoryId,replacedBy:descriptor.motionId,reason:'collision-superseded'});
+                    engine.protocol?.publish?.('presentation.sprite.motion.cancelled',{spriteId:affectedId,motionId:activeAffected.motionId,trajectoryId:activeAffected.trajectoryId,replacedBy:descriptor.motionId,reason:'collision-superseded'});
                 }
                 state.update('sprites.[id]',runtime=>({...runtime||{},position:impactPosition||runtime?.position,motion:{motionId:descriptor.motionId,trajectoryId,phase:'post-impact',currentTime:impactEvents.at(-1)?.time||0,finalPositions:bodyFinalPositions}}),{id:affectedId});
             }
@@ -423,22 +423,21 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
             const lifecycleRunner=new MotionLifecycle({lifecycleId:descriptor.motionId,initialState:lifecycleStart,phases:lifecyclePhases.map(phaseResult=>({phaseId:phaseResult.phaseId,phaseType:phaseResult.phaseType,run:()=>phaseResult})),transitionEvaluator:({index})=>index===lifecyclePhases.length-1?{terminal:true,reason:fallingResult?.terminal.reason||'authored_policy'}:{terminal:false,nextPhaseIndex:index+1}});
             const lifecycleResult=lifecycleRunner.runSync({spriteId});
             lifecycleResult.terminalReason=fallingResult?.terminal.reason||'authored_policy';lifecycleResult.interval={startTime:0,endTime:solvedTrajectoryEndTime};
-            motionLifecycle=finalizeMotionLifecycle(lifecycleResult,{coordinateSystem:{dimension:fallWorld?.dimension||engine.src?.config?.physicsWorld?.dimension||'2D'},sampleInterval:fallingConfig?.fixedDt||1/60});
-            motionLUT=motionLifecycle.canonicalMotionLUT;
+            const finalizedLifecycle=finalizeMotionLifecycle(lifecycleResult,{coordinateSystem:{dimension:fallWorld?.dimension||engine.src?.config?.physicsWorld?.dimension||'2D'},sampleInterval:fallingConfig?.fixedDt||1/60});
+            motionLifecycle=finalizedLifecycle.lifecycle;
+            motionLUT=finalizedLifecycle.motionLUT;
             const participants=[];for(const track of motionLUT.tracks||[]){const first=track.samples[0],last=track.samples.at(-1);if(!first||!last)continue;const participantId=track.bodyId,primary=participantId===spriteId;const makeParticipantState=(sample)=>({simulationTime:sample.t,state:{position:sample.p,velocity:sample.v||[0,0,0],orientation:sample.q||[1,0,0,0],angularVelocity:sample.w||[0,0,0],scale:sample.s||[1,1,1]},body:primary?motionLifecycle.stateAtEnd.body:(physicsByBody[participantId]||{}),collider:primary?motionLifecycle.stateAtEnd.collider:(definitions[participantId]?.collision||{}),world:motionLifecycle.stateAtEnd.world,contactState:{supported:false,contacts:[]},context:{bodyId:participantId,spriteId:participantId,lifecycleId:primary?descriptor.motionId:`${descriptor.motionId}:${participantId}`,sourcePhase:primary?'primary':'affected'}});participants.push({bodyId:participantId,lifecycleId:primary?descriptor.motionId:`${descriptor.motionId}:${participantId}`,role:primary?'primary':'affected',stateAtStart:primary?motionLifecycle.stateAtStart:makeParticipantState(first),stateAtEnd:primary?motionLifecycle.stateAtEnd:makeParticipantState(last),phaseIds:motionLifecycle.phases.map(phase=>phase.phaseId),terminalReason:motionLifecycle.terminalReason});}
             motionLifecycle.participants=participants;validateMotionLifecycleProtocol(motionLifecycle);
             const finalStates={};for(const track of motionLUT.tracks||[]){const last=track.samples.at(-1);if(!last)continue;finalStates[track.bodyId]={simulationTime:last.t,position:last.p,velocity:last.v||[0,0,0],orientation:last.q||[1,0,0,0],angularVelocity:last.w||[0,0,0],scale:last.s||[1,1,1],terminalReason:motionLifecycle.terminalReason,physicallyResting:motionLifecycle.phases.at(-1)?.terminal?.physicallyResting===true,supported:motionLifecycle.phases.at(-1)?.terminal?.supported===true};}
             const authoritativeEnd=motionLifecycle.stateAtEnd;finalStates[spriteId]={simulationTime:authoritativeEnd.simulationTime,position:authoritativeEnd.state.position,velocity:authoritativeEnd.state.velocity,orientation:authoritativeEnd.state.orientation,angularVelocity:authoritativeEnd.state.angularVelocity,scale:authoritativeEnd.state.scale,body:authoritativeEnd.body,collider:authoritativeEnd.collider,world:authoritativeEnd.world,contactState:authoritativeEnd.contactState,context:authoritativeEnd.context,terminalReason:motionLifecycle.terminalReason,physicallyResting:motionLifecycle.phases.at(-1)?.terminal?.physicallyResting===true,supported:motionLifecycle.phases.at(-1)?.terminal?.supported===true};
-            descriptor = {
-                protocolVersion: 2, spriteId, motionId: descriptor.motionId, trajectoryId,
-                motionLUT, motionLifecycle, finalStates,
-                startTime: 0, endTime: solvedTrajectoryEndTime, duration: solvedTrajectoryEndTime,
-                requestedTarget: targetVector, initialTrajectory: bodyTrajectories[spriteId],
-                trajectories: bodyTrajectories, finalPositions: bodyFinalPositions, postImpactResults,
-                impacts: impactEvents, geometryMode: effectiveMode, transformTrajectory: descriptor.transformTrajectory,
-                presentation: { requiredSegments: Object.values(bodyTrajectories).flat().map(seg => seg.segmentId) }
-            };
-            const activeMotion = { motionId: descriptor.motionId, trajectoryId, descriptor, finalPositions: bodyFinalPositions, finalStates, startPosition: startVector, endTime: descriptor.endTime, startedAt: Date.now(), phase: 'presentation-pending' };
+            descriptor = serializeMotionPlayback({
+                spriteId, motionId: descriptor.motionId, trajectoryId,
+                motionLUT, motionLifecycle: {lifecycleId:motionLifecycle.lifecycleId,status:motionLifecycle.status,terminalReason:motionLifecycle.terminalReason,interval:motionLifecycle.interval}, finalStates,
+                startTime: 0, endTime: solvedTrajectoryEndTime,
+                transformTrajectory: descriptor.transformTrajectory,
+                geometryMode: effectiveMode
+            });
+            const activeMotion = { motionId: descriptor.motionId, trajectoryId, descriptor, sourceTrajectories: bodyTrajectories, finalPositions: bodyFinalPositions, finalStates, impacts: impactEvents, startPosition: startVector, endTime: descriptor.endTime, startedAt: Date.now(), phase: 'presentation-pending' };
             engine.activeSpriteMotions.set(spriteId, activeMotion);
             // Runtime remains at the authoritative start position until presentation ACK commits simulation results.
             const moverSimulatedPosition=result.positionsAtImpact.get(spriteId)||startVector;
@@ -454,7 +453,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
             const publishIfActive = () => {
                 if (engine.activeSpriteMotions.get(spriteId)?.motionId !== descriptor.motionId) return { success: false, reason: 'stale_motion', motionId: descriptor.motionId };
                 if(descriptor.motionLifecycle)engine.protocol?.publish?.('sprite.motion.lifecycle',descriptor.motionLifecycle);
-                engine.protocol?.publish?.('presentation.sprite.simulation', adaptSpriteTrajectory(descriptor));
+                engine.protocol?.publish?.('presentation.sprite.motion-playback', adaptMotionPlayback(descriptor));
                 return { success: true, motionId: descriptor.motionId, trajectoryId };
             };
             if (startEffects.length) {
@@ -463,7 +462,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
                     .catch(error => {
                         if (engine.activeSpriteMotions.get(spriteId)?.motionId === descriptor.motionId) {
                             engine.activeSpriteMotions.delete(spriteId);
-                            engine.protocol?.publish?.('presentation.sprite.trajectory.cancelled', { spriteId, motionId: descriptor.motionId, trajectoryId, reason: 'start_hook_failed' });
+                            engine.protocol?.publish?.('presentation.sprite.motion.cancelled', { spriteId, motionId: descriptor.motionId, trajectoryId, reason: 'start_hook_failed' });
                         }
                         throw error;
                     });

@@ -1,4 +1,4 @@
-import { adaptSpriteTrajectory } from '../protocol/JsonProtocol.js';
+import { adaptMotionPlayback } from '../protocol/JsonProtocol.js';
 import {LoaderSystem} from '../modules/Loader.js';
 import {cloneJsonValue} from '../protocol/JsonProtocol.js';
 import {createSaveEnvelope,normalizeSaveEnvelope,validateCharacterVisitCounters,SAVE_VERSION} from '../persistence/SaveState.js';
@@ -105,7 +105,7 @@ export const SaveRestore = {
     this.rehydrateBackgroundTasks();
     this.rehydratePasswordChallenge();
     if(this.protocol){await this.protocol.restoreCheckpoint(save.protocolCheckpoint??legacyProtocolCheckpoint);}
-    for(const active of this.activeSpriteMotions.values()) this.protocol?.publish?.('presentation.sprite.simulation',adaptSpriteTrajectory(active.descriptor));
+    for(const active of this.activeSpriteMotions.values()) this.protocol?.publish?.('presentation.sprite.motion-playback',adaptMotionPlayback(active.descriptor));
     this.commitState('save.restored');
     return{restored:true,saveVersion:SAVE_VERSION};
    } catch(error) {

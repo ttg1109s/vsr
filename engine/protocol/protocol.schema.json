@@ -446,7 +446,11 @@
           "if": {
             "properties": {
               "event": {
-                "const": "presentation.sprite.simulation"
+                "const": "presentation.sprite.simulation",
+                "enum": [
+                  "presentation.sprite.simulation",
+                  "presentation.sprite.motion-playback"
+                ]
               }
             },
             "required": [
@@ -1484,7 +1488,7 @@
     "spriteProtocol": {
       "oneOf": [
         {
-          "$ref": "#/$defs/spriteTrajectory"
+          "$ref": "#/$defs/spriteMotionPlaybackV5"
         },
         {
           "$ref": "#/$defs/spriteSimulation"
@@ -1718,7 +1722,7 @@
           }
         },
         "motionLifecycle": {
-          "$ref": "#/$defs/spriteMotionLifecycleV4"
+          "$ref": "#/$defs/spriteMotionLifecycleV5"
         },
         "finalStates": {
           "type": "object",
@@ -1990,161 +1994,6 @@
         }
       },
       "additionalProperties": false
-    },
-    "spriteMotionLifecycleV4": {
-      "title": "VSR Authoritative Motion Lifecycle Protocol v4",
-      "type": "object",
-      "required": [
-        "protocol",
-        "protocolVersion",
-        "kind",
-        "lifecycleId",
-        "status",
-        "terminalReason",
-        "interval",
-        "stateAtStart",
-        "stateAtEnd",
-        "phases",
-        "canonicalMotionLUT",
-        "metadata"
-      ],
-      "properties": {
-        "protocol": {
-          "const": "vsr.sprite"
-        },
-        "protocolVersion": {
-          "const": 4
-        },
-        "kind": {
-          "const": "motion-lifecycle"
-        },
-        "lifecycleId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "status": {
-          "enum": [
-            "terminal",
-            "running",
-            "interrupted",
-            "cancelled",
-            "failed"
-          ]
-        },
-        "terminalReason": {
-          "type": "string",
-          "minLength": 1
-        },
-        "interval": {
-          "type": "object",
-          "required": [
-            "startTime",
-            "endTime"
-          ],
-          "properties": {
-            "startTime": {
-              "type": "number"
-            },
-            "endTime": {
-              "type": "number",
-              "minimum": 0
-            }
-          },
-          "additionalProperties": false
-        },
-        "stateAtStart": {
-          "$ref": "#/$defs/motionLifecycleState"
-        },
-        "stateAtEnd": {
-          "$ref": "#/$defs/motionLifecycleState"
-        },
-        "phases": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/motionLifecyclePhaseResult"
-          }
-        },
-        "canonicalMotionLUT": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "object",
-              "required": [
-                "protocol",
-                "protocolVersion",
-                "kind",
-                "simulation",
-                "tracks",
-                "events",
-                "integrity"
-              ],
-              "properties": {
-                "protocol": {
-                  "const": "vsr.sprite"
-                },
-                "protocolVersion": {
-                  "const": 3
-                },
-                "kind": {
-                  "const": "motion-lut"
-                }
-              },
-              "additionalProperties": true
-            }
-          ]
-        },
-        "metadata": {
-          "type": "object"
-        },
-        "participants": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "bodyId",
-              "lifecycleId",
-              "role",
-              "stateAtStart",
-              "stateAtEnd",
-              "phaseIds",
-              "terminalReason"
-            ],
-            "properties": {
-              "bodyId": {
-                "type": "string"
-              },
-              "lifecycleId": {
-                "type": "string"
-              },
-              "role": {
-                "enum": [
-                  "primary",
-                  "affected"
-                ]
-              },
-              "stateAtStart": {
-                "$ref": "#/$defs/motionLifecycleState"
-              },
-              "stateAtEnd": {
-                "$ref": "#/$defs/motionLifecycleState"
-              },
-              "phaseIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "terminalReason": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": true
-          }
-        }
-      },
-      "additionalProperties": true
     },
     "spriteTrajectoryVector3": {
       "type": "array",
@@ -2488,12 +2337,6 @@
         "stateAtEnd": {
           "$ref": "#/$defs/motionLifecycleState"
         },
-        "trajectory": {
-          "type": "object"
-        },
-        "segments": {
-          "type": "array"
-        },
         "events": {
           "type": "array"
         },
@@ -2770,6 +2613,252 @@
           "type": "number"
         },
         "result": {}
+      },
+      "additionalProperties": true
+    },
+    "spriteMotionPlaybackV5": {
+      "title": "VSR Motion-LUT-only Playback Protocol v5",
+      "type": "object",
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "kind",
+        "spriteId",
+        "motionId",
+        "trajectoryId",
+        "motionLUT",
+        "motionLifecycle",
+        "finalStates",
+        "startTime",
+        "endTime",
+        "presentation"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "vsr.sprite"
+        },
+        "protocolVersion": {
+          "const": 5
+        },
+        "kind": {
+          "const": "motion-playback"
+        },
+        "spriteId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trajectoryId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motionLUT": {
+          "$ref": "#/$defs/spriteTrajectoryMotionLUT"
+        },
+        "motionLifecycle": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "lifecycleId",
+            "status",
+            "terminalReason",
+            "interval"
+          ],
+          "properties": {
+            "lifecycleId": {
+              "type": "string"
+            },
+            "status": {
+              "const": "terminal"
+            },
+            "terminalReason": {
+              "type": "string"
+            },
+            "interval": {
+              "type": "object",
+              "required": [
+                "startTime",
+                "endTime"
+              ],
+              "properties": {
+                "startTime": {
+                  "type": "number"
+                },
+                "endTime": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "finalStates": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "startTime": {
+          "type": "number"
+        },
+        "endTime": {
+          "type": "number"
+        },
+        "transformTrajectory": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "geometryMode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "presentation": {
+          "type": "object",
+          "required": [
+            "requiredTracks"
+          ],
+          "properties": {
+            "requiredTracks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "spriteMotionLifecycleV5": {
+      "title": "VSR Authoritative Motion Lifecycle Protocol v5",
+      "type": "object",
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "kind",
+        "lifecycleId",
+        "status",
+        "terminalReason",
+        "interval",
+        "stateAtStart",
+        "stateAtEnd",
+        "phases",
+        "metadata"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "vsr.sprite"
+        },
+        "protocolVersion": {
+          "const": 5
+        },
+        "kind": {
+          "const": "motion-lifecycle"
+        },
+        "lifecycleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "terminal",
+            "running",
+            "interrupted",
+            "cancelled",
+            "failed"
+          ]
+        },
+        "terminalReason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interval": {
+          "type": "object",
+          "required": [
+            "startTime",
+            "endTime"
+          ],
+          "properties": {
+            "startTime": {
+              "type": "number"
+            },
+            "endTime": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "stateAtStart": {
+          "$ref": "#/$defs/motionLifecycleState"
+        },
+        "stateAtEnd": {
+          "$ref": "#/$defs/motionLifecycleState"
+        },
+        "phases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/motionLifecyclePhaseResult"
+          }
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "bodyId",
+              "lifecycleId",
+              "role",
+              "stateAtStart",
+              "stateAtEnd",
+              "phaseIds",
+              "terminalReason"
+            ],
+            "properties": {
+              "bodyId": {
+                "type": "string"
+              },
+              "lifecycleId": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "primary",
+                  "affected"
+                ]
+              },
+              "stateAtStart": {
+                "$ref": "#/$defs/motionLifecycleState"
+              },
+              "stateAtEnd": {
+                "$ref": "#/$defs/motionLifecycleState"
+              },
+              "phaseIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "terminalReason": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
       },
       "additionalProperties": true
     }

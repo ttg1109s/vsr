@@ -1,11 +1,11 @@
-import {AuthoritativeSpriteSimulation,serializeSpriteSimulationInput,reviveSpriteSimulationResult} from './SpriteSimulationWorkerEngine.js';
+import {AuthoritativeSpriteSimulation,serializeSpriteSimulationInput,deserializeSpriteSimulationInput,reviveSpriteSimulationResult} from './SpriteSimulationWorkerEngine.js';
 import {SPRITE_SIMULATION_PROTOCOL_VERSION} from './SpriteSimulationWorker.js';
 export class SpriteSimulationWorkerBackend{
  constructor({workerFactory,forceSynchronous=false}={}){
   this.hasInjectedWorkerFactory=typeof workerFactory==='function';
   this.workerFactory=workerFactory||(()=>new Worker(new URL('./SpriteSimulationWorker.js',import.meta.url),{type:'module',name:'sprite-authoritative-simulation'}));this.forceSynchronous=forceSynchronous;this.worker=null;this.pending=new Map();this.requestId=0;this.frameId=0;this.simulationVersion=0;this.queue=Promise.resolve();this.failed=false;this.disposed=false;this.generation=0;
  }
- #fallback(input,options){return new AuthoritativeSpriteSimulation(options).run(input);}
+ #fallback(input,options){let canonical=input;try{canonical=deserializeSpriteSimulationInput(serializeSpriteSimulationInput(input));}catch{}return new AuthoritativeSpriteSimulation(options).run(canonical);}
  #settle(e,method,value){if(e.settled)return;e.settled=true;e[method](value);}
  #terminate(){const w=this.worker;this.worker=null;try{w?.terminate?.();}catch{}}
  #fail(error){this.failed=true;this.#terminate();for(const e of this.pending.values())this.#settle(e,'reject',error);this.pending.clear();}

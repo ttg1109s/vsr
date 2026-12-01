@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema",
-  "$id": "https://vsr.engine/save/v5/schema.json",
+  "$id": "https://vsr.engine/save/v6/schema.json",
   "title": "VSR Save Envelope",
   "type": "object",
   "required": [
@@ -15,7 +15,7 @@
       "const": "vsr-save"
     },
     "saveVersion": {
-      "const": 5
+      "const": 6
     },
     "scenario": {
       "type": "object"
@@ -86,7 +86,28 @@
     "activeSpriteMotions": {
       "type": "array",
       "items": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "motionId",
+          "trajectoryId",
+          "descriptor",
+          "sourceTrajectories"
+        ],
+        "properties": {
+          "motionId": {
+            "type": "string"
+          },
+          "trajectoryId": {
+            "type": "string"
+          },
+          "descriptor": {
+            "$ref": "https://vsr.engine/protocol/v2/schema.json#/$defs/spriteMotionPlaybackV5"
+          },
+          "sourceTrajectories": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": true
       }
     },
     "completedSpriteMotions": {

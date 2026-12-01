@@ -1,0 +1,153 @@
+{
+  "test": "phase-g-worker-parity-and-benchmark",
+  "runtime": {
+    "node": "v22.16.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "config": {
+    "scenarios": 9,
+    "repeats": 5,
+    "warmup": 2,
+    "sizes": [
+      8,
+      16,
+      24
+    ],
+    "profiles": [
+      "sparse",
+      "collision-heavy",
+      "ccd-heavy"
+    ],
+    "options": {
+      "subdivisions": 24,
+      "maxCollisionEvents": 4,
+      "gravity": [
+        0,
+        -9.81,
+        0
+      ],
+      "timeEpsilon": 0.000001
+    }
+  },
+  "results": [
+    {
+      "bodies": 8,
+      "profile": "sparse",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.1884200000000078,
+      "syncP95Ms": 0.460132999999999,
+      "workerWarmMedianMs": 0.7073800000000006,
+      "workerWarmP95Ms": 0.8444929999999999,
+      "collisions": 0,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 8,
+      "profile": "collision-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 220.4824239999998,
+      "syncP95Ms": 242.45688100000007,
+      "workerWarmMedianMs": 241.03323499999988,
+      "workerWarmP95Ms": 259.8082440000003,
+      "collisions": 3,
+      "indeterminatePairs": 6,
+      "simulationStatus": "indeterminate"
+    },
+    {
+      "bodies": 8,
+      "profile": "ccd-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.48367800000005445,
+      "syncP95Ms": 0.9525429999998778,
+      "workerWarmMedianMs": 0.8981229999999414,
+      "workerWarmP95Ms": 1.2256330000000162,
+      "collisions": 4,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 16,
+      "profile": "sparse",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.20175000000017462,
+      "syncP95Ms": 0.23627100000021528,
+      "workerWarmMedianMs": 0.538028999999824,
+      "workerWarmP95Ms": 0.6228540000001885,
+      "collisions": 0,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 16,
+      "profile": "collision-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 413.49506499999916,
+      "syncP95Ms": 459.04699600000004,
+      "workerWarmMedianMs": 415.97427099999913,
+      "workerWarmP95Ms": 475.0030999999999,
+      "collisions": 4,
+      "indeterminatePairs": 10,
+      "simulationStatus": "collision-event-limit"
+    },
+    {
+      "bodies": 16,
+      "profile": "ccd-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.73468000000139,
+      "syncP95Ms": 0.8058750000000146,
+      "workerWarmMedianMs": 1.3928459999988263,
+      "workerWarmP95Ms": 1.5228389999992942,
+      "collisions": 4,
+      "indeterminatePairs": 0,
+      "simulationStatus": "collision-event-limit"
+    },
+    {
+      "bodies": 24,
+      "profile": "sparse",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 0.2832200000011653,
+      "syncP95Ms": 0.3570389999986219,
+      "workerWarmMedianMs": 0.6470699999990757,
+      "workerWarmP95Ms": 0.7675990000007005,
+      "collisions": 0,
+      "indeterminatePairs": 0,
+      "simulationStatus": "completed"
+    },
+    {
+      "bodies": 24,
+      "profile": "collision-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 517.9210270000003,
+      "syncP95Ms": 539.398455999999,
+      "workerWarmMedianMs": 527.1548080000011,
+      "workerWarmP95Ms": 544.1586939999997,
+      "collisions": 4,
+      "indeterminatePairs": 10,
+      "simulationStatus": "collision-event-limit"
+    },
+    {
+      "bodies": 24,
+      "profile": "ccd-heavy",
+      "repeats": 5,
+      "warmup": 2,
+      "syncMedianMs": 1.1476820000025327,
+      "syncP95Ms": 1.3020120000001043,
+      "workerWarmMedianMs": 1.785198000001401,
+      "workerWarmP95Ms": 2.013796999999613,
+      "collisions": 4,
+      "indeterminatePairs": 0,
+      "simulationStatus": "collision-event-limit"
+    }
+  ]
+}
+Phase G Worker parity tests passed (9 scenarios).
