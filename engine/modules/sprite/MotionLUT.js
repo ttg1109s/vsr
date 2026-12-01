@@ -36,10 +36,16 @@ function hermiteDerivative(p0,v0,p1,v1,dt,u){const u2=u*u,h00=(6*u2-6*u)/dt,h10=
  * when refinement is required to meet the configured reconstruction tolerances.
  * Physics remains authoritative and is not modified by this sampler.
  */
+/** Adaptive motion sampling with optional interval-error certification.
+ * Probe-based estimates are NOT mathematical certificates. Certified mode requires
+ * certifyInterval(a,b,context) to return conservative upper bounds for every enabled
+ * channel; the caller is responsible for the validity of those bounds.
+ */
 export function generateAdaptiveMotionSamples({
- sample,velocity=null,startTime,endTime,positionTolerance=1e-3,velocityTolerance=1e-2,
+ sample,velocity=null,certifyInterval=null,startTime,endTime,positionTolerance=1e-3,velocityTolerance=1e-2,
  scaleTolerance=1e-3,rotationTolerance=1e-3,maxSamples=4096,minInterval=1e-6,
- maxDepth=40,boundaries=[],interpolation='linear',diagnostics=null,accuracyPolicy='throw'
+ maxDepth=40,boundaries=[],interpolation='linear',diagnostics=null,accuracyPolicy='throw',
+ certificationMode='estimate'
 }={}){
  const validTolerance=x=>Number.isFinite(x)&&x>0;
  if(typeof sample!=='function'||!finite(startTime)||!finite(endTime)||endTime<startTime||
@@ -47,70 +53,77 @@ export function generateAdaptiveMotionSamples({
    !(velocityTolerance===null||velocityTolerance===undefined||velocityTolerance===0||validTolerance(velocityTolerance))||
    !Number.isInteger(maxSamples)||maxSamples<2||!finite(minInterval)||minInterval<=0||
    !Number.isInteger(maxDepth)||maxDepth<0||
-   !['linear','hermite'].includes(interpolation)||!['throw','return'].includes(accuracyPolicy))throw new TypeError('Invalid adaptive sampling configuration');
+   !['linear','hermite'].includes(interpolation)||!['throw','return','require-certified'].includes(accuracyPolicy)||
+   !['estimate','certified'].includes(certificationMode)||
+   (certificationMode==='certified'&&typeof certifyInterval!=='function'))throw new TypeError('Invalid adaptive sampling configuration');
  const mandatory=[...new Set([startTime,endTime,...boundaries.filter(t=>finite(t)&&t>=startTime&&t<=endTime)])].sort((a,b)=>a-b);
- const cache=new Map();
- let evaluationCount=0;
+ const cache=new Map();let evaluationCount=0;
  const get=t=>{
-   if(!cache.has(t)){
-     const raw=sample(t);evaluationCount++;
-     if(!raw||typeof raw!=='object')throw new TypeError(`Motion sampler must return an object at t=${t}`);
-     const v=velocity?velocity(t):raw.v??raw.velocity;
-     cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));
-   }
-   return cache.get(t);
+  if(!cache.has(t)){const raw=sample(t);evaluationCount++;
+   if(!raw||typeof raw!=='object')throw new TypeError(`Motion sampler must return an object at t=${t}`);
+   const v=velocity?velocity(t):raw.v??raw.velocity;
+   cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));
+  }return cache.get(t);
  };
- const stored=new Map();
- for(const t of mandatory)stored.set(t,get(t));
- const optionalBudget=Math.max(0,maxSamples-mandatory.length);
- let optionalUsed=0,unresolved=[];
+ const stored=new Map();for(const t of mandatory)stored.set(t,get(t));
+ const optionalBudget=Math.max(0,maxSamples-mandatory.length);let optionalUsed=0,unresolved=[],intervalResults=[];
  const qAngle=(a,b)=>{const dot=Math.abs(a.reduce((sum,x,i)=>sum+x*b[i],0));return 2*Math.acos(Math.max(-1,Math.min(1,dot)));};
- const errorAt=(A,B,t,actual)=>{
-   const approx=interpolationApprox(A,B,t,interpolation),u=(t-A.t)/(B.t-A.t);
-   const reconstructedRotation=interpolateQuaternion(A.q,B.q,u);
-   const ep=distance(actual.p,approx.p),ev=actual.v&&approx.v?distance(actual.v,approx.v):0,
-     es=distance(actual.s,lerp(A.s,B.s,u)),er=qAngle(actual.q,reconstructedRotation);
-   return {ep,ev,es,er,score:Math.max(ep/positionTolerance,
-     velocityTolerance>0&&actual.v&&approx.v?ev/velocityTolerance:0,
-     es/scaleTolerance,er/rotationTolerance)};
+ const errorAt=(A,B,t,actual)=>{const approx=interpolationApprox(A,B,t,interpolation),u=(t-A.t)/(B.t-A.t);
+  const reconstructedRotation=interpolateQuaternion(A.q,B.q,u);
+  const ep=distance(actual.p,approx.p),ev=actual.v&&approx.v?distance(actual.v,approx.v):0,
+   es=distance(actual.s,lerp(A.s,B.s,u)),er=qAngle(actual.q,reconstructedRotation);
+  return {ep,ev,es,er,score:Math.max(ep/positionTolerance,
+   velocityTolerance>0&&actual.v&&approx.v?ev/velocityTolerance:0,es/scaleTolerance,er/rotationTolerance)};
+ };
+ const readCertificate=(A,B)=>{
+  let bounds;try{bounds=certifyInterval(A.t,B.t,{start:A,end:B,interpolation,tolerances:{position:positionTolerance,velocity:velocityTolerance,scale:scaleTolerance,rotation:rotationTolerance}});}catch(e){return {valid:false,reason:'certificate-error',message:String(e?.message??e)}}
+  if(!bounds||typeof bounds!=='object')return {valid:false,reason:'certificate-unavailable'};
+  const fields=[['position','positionTolerance'],['velocity','velocityTolerance'],['scale','scaleTolerance'],['rotation','rotationTolerance']];
+  let ratios={},maxRatio=0;
+  for(const [key,tolKey] of fields){const tol=({position:positionTolerance,velocity:velocityTolerance,scale:scaleTolerance,rotation:rotationTolerance})[key];
+   if(tol===null||tol===undefined||tol===0){ratios[key]=null;continue;}
+   const value=bounds[key]??bounds[key+'ErrorBound'];
+   if(!finite(value)||value<0)return {valid:false,reason:'invalid-bound',channel:key};
+   ratios[key]=value/tol;maxRatio=Math.max(maxRatio,ratios[key]);
+  }
+  return {valid:true,bounds,ratios,maxRatio};
  };
  const refine=(a,b,depth=0)=>{
-   const A=get(a),B=get(b),dt=b-a;
-   // Probe first: short intervals are not marked unresolved if they already meet tolerance.
-   const probes=Array.from({length:7},(_,i)=>a+dt*(i+1)/8);
-   let worst={score:0};
-   for(const t of probes){
-     const actual=get(t),err=errorAt(A,B,t,actual);
-     if(err.score>worst.score)worst={...err,t};
-   }
-   if(worst.score<=1)return;
-   if(dt<=minInterval||depth>=maxDepth){unresolved.push({startTime:a,endTime:b,reason:dt<=minInterval?'min-interval':'max-depth',maxErrorRatio:worst.score});return;}
-   if(optionalUsed>=optionalBudget){unresolved.push({startTime:a,endTime:b,reason:'sample-budget',maxErrorRatio:worst.score});return;}
-   const m=a+dt*.5;
-   // Promote midpoint to the stored LUT only when refinement is necessary.
-   stored.set(m,get(m));optionalUsed++;
-   refine(a,m,depth+1);
-   refine(m,b,depth+1);
+  const A=get(a),B=get(b),dt=b-a;
+  if(certificationMode==='certified'){
+   const cert=readCertificate(A,B);
+   if(cert.valid&&cert.maxRatio<=1){intervalResults.push({startTime:a,endTime:b,status:'certified',bounds:cert.bounds,ratios:cert.ratios});return;}
+   const reason=cert.valid?'bound-exceeds-tolerance':cert.reason;
+   if(dt<=minInterval||depth>=maxDepth){unresolved.push({startTime:a,endTime:b,reason:dt<=minInterval?'min-interval':'max-depth',certificateReason:reason,upperBounds:cert.bounds,ratios:cert.ratios});intervalResults.push({startTime:a,endTime:b,status:'accuracy-unmet'});return;}
+   if(optionalUsed>=optionalBudget){unresolved.push({startTime:a,endTime:b,reason:'sample-budget',certificateReason:reason,upperBounds:cert.bounds,ratios:cert.ratios});intervalResults.push({startTime:a,endTime:b,status:'accuracy-unmet'});return;}
+  }else{
+   const probes=Array.from({length:7},(_,i)=>a+dt*(i+1)/8);let worst={score:0};
+   for(const t of probes){const actual=get(t),err=errorAt(A,B,t,actual);if(err.score>worst.score)worst={...err,t};}
+   if(worst.score<=1){intervalResults.push({startTime:a,endTime:b,status:'estimated-accurate',maxProbeErrorRatio:worst.score});return;}
+   if(dt<=minInterval||depth>=maxDepth){unresolved.push({startTime:a,endTime:b,reason:dt<=minInterval?'min-interval':'max-depth',maxProbeErrorRatio:worst.score});intervalResults.push({startTime:a,endTime:b,status:'accuracy-unmet'});return;}
+   if(optionalUsed>=optionalBudget){unresolved.push({startTime:a,endTime:b,reason:'sample-budget',maxProbeErrorRatio:worst.score});intervalResults.push({startTime:a,endTime:b,status:'accuracy-unmet'});return;}
+  }
+  const m=a+dt*.5;stored.set(m,get(m));optionalUsed++;refine(a,m,depth+1);refine(m,b,depth+1);
  };
  for(let i=1;i<mandatory.length;i++)refine(mandatory[i-1],mandatory[i]);
- const status=unresolved.length?'accuracy-unmet':'accuracy-met';
- if(diagnostics&&typeof diagnostics==='object'){
-   diagnostics.status=status;
-   diagnostics.mandatorySamples=mandatory.length;
-   diagnostics.optionalSamples=optionalUsed;
-   diagnostics.totalSamples=stored.size;
-   diagnostics.evaluations=evaluationCount;
-   diagnostics.unresolvedIntervals=unresolved;
-   diagnostics.maxSamplesExceededByMandatory=mandatory.length>maxSamples;
+ const hasUnresolved=unresolved.length>0;
+ const status=certificationMode==='certified'?(hasUnresolved?'accuracy-unmet':'certified'):(hasUnresolved?'accuracy-unmet':'estimated-accurate');
+ if(diagnostics&&typeof diagnostics==='object'){diagnostics.status=status;diagnostics.certificationMode=certificationMode;
+  diagnostics.mandatorySamples=mandatory.length;diagnostics.optionalSamples=optionalUsed;diagnostics.totalSamples=stored.size;
+  diagnostics.evaluations=evaluationCount;diagnostics.unresolvedIntervals=unresolved;diagnostics.intervalResults=intervalResults;
+  diagnostics.maxSamplesExceededByMandatory=mandatory.length>maxSamples;diagnostics.certifiedIntervals=intervalResults.filter(x=>x.status==='certified').length;
+  diagnostics.estimatedIntervals=intervalResults.filter(x=>x.status==='estimated-accurate').length;
  }
- if(unresolved.length&&accuracyPolicy==='throw'){
-   const first=unresolved[0];
-   const error=new RangeError(`Adaptive motion sampling failed to meet accuracy tolerance (${unresolved.length} unresolved interval(s); first ${first.startTime}..${first.endTime}, ${first.reason})`);
-   error.code='MOTION_LUT_ACCURACY_UNMET';error.unresolvedIntervals=unresolved;error.diagnostics=diagnostics&&typeof diagnostics==='object'?diagnostics:undefined;
-   throw error;
+ const mustThrow=hasUnresolved&&(accuracyPolicy==='throw'||accuracyPolicy==='require-certified')||
+  (accuracyPolicy==='require-certified'&&certificationMode!=='certified');
+ if(mustThrow){const first=unresolved[0]??{startTime,endTime,reason:'not-certified'};
+  const e=new RangeError(`Adaptive motion sampling ${status} (${unresolved.length} unresolved interval(s); first ${first.startTime}..${first.endTime}, ${first.reason})`);
+  e.code=certificationMode==='certified'?'MOTION_LUT_CERTIFICATION_UNMET':'MOTION_LUT_ACCURACY_UNMET';e.unresolvedIntervals=unresolved;e.diagnostics=diagnostics&&typeof diagnostics==='object'?diagnostics:undefined;throw e;
  }
  const result=[...stored.values()].sort((a,b)=>a.t-b.t);
- if(status==='accuracy-unmet')Object.defineProperty(result,'accuracyStatus',{value:status,enumerable:false});
+ Object.defineProperty(result,'accuracyStatus',{value:status,enumerable:false});
+ Object.defineProperty(result,'certificationMode',{value:certificationMode,enumerable:false});
+ Object.defineProperty(result,'intervalResults',{value:intervalResults,enumerable:false});
  return result;
 }
 function interpolateQuaternion(a,b,u){
