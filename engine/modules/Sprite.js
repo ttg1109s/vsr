@@ -2,13 +2,30 @@ import { adaptMotionPlayback, serializeMotionPlayback, validateMotionLifecyclePr
 import { getSpriteSimulationWorkerBackend } from './sprite/SpriteSimulationWorkerBackend.js';
 // Runtime Sprite operations. Effect syntax is resolved in effect/Strategies.js.
 function poseLocation(value) { return Array.isArray(value?.location) ? value.location : Array.isArray(value) && Array.isArray(value[0]) ? value[0] : Array.isArray(value) ? value : null; }
-function poseTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
+const NAMED_ORIGINS = Object.freeze({
+ 'top-left':[-0.5,0.5,0], top:[0,0.5,0], 'top-right':[0.5,0.5,0],
+ left:[-0.5,0,0], center:[0,0,0], right:[0.5,0,0],
+ 'bottom-left':[-0.5,-0.5,0], bottom:[0,-0.5,0], 'bottom-right':[0.5,-0.5,0]
+});
+function resolveOrigin(origin, fallback='center') {
+ const value=origin??fallback;
+ if(Array.isArray(value)){
+   if(value.length!==3||!value.every(Number.isFinite))throw new TypeError('Sprite origin Vec3 must contain exactly three finite numbers.');
+   return value.slice();
+ }
+ if(typeof value!=='string'||!value.trim())throw new TypeError('Sprite origin must be a named origin or finite Vec3.');
+ const key=value.trim().toLowerCase();
+ if(!Object.hasOwn(NAMED_ORIGINS,key))throw new TypeError(`Unsupported Sprite origin '${value}'. Supported names: ${Object.keys(NAMED_ORIGINS).join(', ')}.`);
+ return NAMED_ORIGINS[key].slice();
+}
+function interpolateOrigin(a,b,u) { const A=resolveOrigin(a),B=resolveOrigin(b); return A.map((v,i)=>v+(B[i]-v)*u); }
+function poseTransform(value, fallback={rotate:0,scale:1,origin:[0,0,0]}) {
  const tuple=value?.transform ?? (Array.isArray(value) && Array.isArray(value[0]) ? value[1] : undefined);
- if(Array.isArray(tuple)&&tuple.length===3)return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:Array.isArray(tuple[2])?tuple[2].slice():String(tuple[2]??fallback.origin)};
- if(tuple&&typeof tuple==='object'){const rotation=tuple.rotation??tuple.rotate??fallback.rotate,scale=tuple.scale??fallback.scale,origin=tuple.origin??fallback.origin;return {rotate:Array.isArray(rotation)?Number(rotation[2]??fallback.rotate):Number(rotation),scale:Array.isArray(scale)?Number(scale[0]??fallback.scale):Number(scale),origin:Array.isArray(origin)?origin.slice():String(origin)};}
+ if(Array.isArray(tuple)&&tuple.length===3)return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:resolveOrigin(tuple[2],fallback.origin)};
+ if(tuple&&typeof tuple==='object'){const rotation=tuple.rotation??tuple.rotate??fallback.rotate,scale=tuple.scale??fallback.scale,origin=tuple.origin??fallback.origin;return {rotate:Array.isArray(rotation)?Number(rotation[2]??fallback.rotate):Number(rotation),scale:Array.isArray(scale)?Number(scale[0]??fallback.scale):Number(scale),origin:resolveOrigin(origin,fallback.origin)};}
  return {...fallback};
 }
-function positionTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
+function positionTransform(value, fallback={rotate:0,scale:1,origin:[0,0,0]}) {
  const tuple=value?.transform ?? (Array.isArray(value) && Array.isArray(value[0]) ? value[1] : undefined);
  if(tuple===undefined)return {...fallback};
  if(!Array.isArray(tuple))throw new TypeError('Sprite position.transform must be an array: [] or [rotate, scale, origin].');
@@ -19,10 +36,10 @@ function positionTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
 function sampleTransformKeys(keys,time,endTime,fallback) {
  if(!Array.isArray(keys)||!keys.length)return {...fallback};
  const t=Math.max(0,Math.min(Number(time),Number(endTime)||0)),right=keys.findIndex(k=>k.time>=t);
- if(right<=0)return {rotate:keys[0].rotate,scale:keys[0].scale,origin:keys[0].origin??fallback.origin};
+ if(right<=0)return {rotate:keys[0].rotate,scale:keys[0].scale,origin:resolveOrigin(keys[0].origin,fallback.origin)};
  if(right<0)return {...keys.at(-1)};
  const a=keys[right-1],b=keys[right],span=Math.max(1e-9,b.time-a.time),u=Math.max(0,Math.min(1,(t-a.time)/span));
- return {rotate:a.rotate+(b.rotate-a.rotate)*u,scale:a.scale+(b.scale-a.scale)*u,origin:b.origin??a.origin??fallback.origin};
+ return {rotate:a.rotate+(b.rotate-a.rotate)*u,scale:a.scale+(b.scale-a.scale)*u,origin:interpolateOrigin(a.origin??fallback.origin,b.origin??fallback.origin,u)};
 }
 
 function sampleSerializedSegments(segments, time, terminalClamp=true) {
@@ -95,7 +112,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
             const serialized = activeBeforeSet.descriptor?.trajectories?.[spriteId];
             const sampled = sampleSerializedSegments(serialized, elapsed);
             if (sampled?.position?.every(Number.isFinite)) sampledActivePosition = sampled.position;
-            sampledActiveTransform=sampleTransformKeys(activeBeforeSet.descriptor?.transformTrajectory,elapsed,activeBeforeSet.descriptor?.endTime||0,poseTransform(definition.position,current.transform||{rotate:0,scale:1,origin:'center'}));
+            sampledActiveTransform=sampleTransformKeys(activeBeforeSet.descriptor?.transformTrajectory,elapsed,activeBeforeSet.descriptor?.endTime||0,poseTransform(definition.position,current.transform||{rotate:0,scale:1,origin:[0,0,0]}));
         }
         if (prop === 'state') {
             if (typeof value !== 'string' || !Object.hasOwn(definition.state?.map || {}, value)) throw new TypeError(`Sprite '${spriteId}' has no state '${String(value)}'.`);
@@ -115,7 +132,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
             for (let index = 0; index < incomingLocation.length; index++) if (incomingLocation[index] !== null) target[index] = incomingLocation[index];
             const baseTransform=sampledActiveTransform || poseTransform(definition.position,current.transform||{rotate:0,scale:1,origin:'center'});
             const targetTransform=positionTransform(value,baseTransform);
-            if(!Number.isFinite(targetTransform.rotate)||!Number.isFinite(targetTransform.scale)||targetTransform.scale<=0||!(typeof targetTransform.origin==='string'&&targetTransform.origin.trim()||Array.isArray(targetTransform.origin)&&targetTransform.origin.length===3&&targetTransform.origin.every(Number.isFinite)))throw new TypeError('Sprite position.transform must be [finite rotate, positive scale, origin string or finite Vec3].');
+            if(!Number.isFinite(targetTransform.rotate)||!Number.isFinite(targetTransform.scale)||targetTransform.scale<=0||!(Array.isArray(targetTransform.origin)&&targetTransform.origin.length===3&&targetTransform.origin.every(Number.isFinite)))throw new TypeError('Sprite position.transform must be [finite rotate, positive scale, origin string or finite Vec3].');
             const baseMotion = definition.motion || { enable: false, duration: 0, path: null, easing: 'linear' };
             const motion = motionOverrides ? {
                 ...baseMotion,

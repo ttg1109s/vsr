@@ -1674,10 +1674,7 @@
                 "exclusiveMinimum": 0
               },
               "origin": {
-                "anyOf": [
-                  { "type": "string", "minLength": 1 },
-                  { "$ref": "#/$defs/vec3" }
-                ]
+                "$ref": "#/$defs/vec3"
               }
             },
             "additionalProperties": false
