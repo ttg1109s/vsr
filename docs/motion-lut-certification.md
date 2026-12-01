@@ -23,3 +23,10 @@ A black-box `sample(t)` function with no smoothness, frequency, derivative, inte
 ## Recommended usage
 
 For strict acceptance, request `certificationMode: 'certified'` and `accuracyPolicy: 'require-certified'`. For legacy sources, keep estimate mode but inspect `accuracyStatus` and `diagnostics`; treat `unverified-estimate` as a warning, never as certified accuracy.
+
+
+## 3D physics source tracing (position certification)
+
+The native 3D rigid-body world now exposes a per-step `motionTrace` containing positions at each internal advancement segment and at CCD impact/solver boundaries. The coordinator merges those traces across fixed steps and makes every trace timestamp mandatory in the adaptive LUT. Position interpolation is linear within each trace segment, matching the world integrator's constant-velocity advancement between impulses/impacts. Those intervals are therefore certified for **position only** with a zero reconstruction bound under this source model. Velocity, scale, and rotation tolerances are explicitly disabled for this certification; they are not claimed as certified. Quaternion integration was also changed to exact constant-angular-velocity exponential integration within a segment.
+
+This is a source-model certificate, not a certificate for arbitrary physical reality or numerical solver error. Position accuracy depends on the trace faithfully recording every velocity discontinuity and segment advancement. CCD impact budget exhaustion, unresolved CCD, or solver/contact-position correction can still make the source motion itself approximate; the LUT diagnostics remain attached to the payload.
