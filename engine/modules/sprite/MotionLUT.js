@@ -79,7 +79,9 @@ export function generateAdaptiveMotionSamples({
 }={}){
  const validTolerance=x=>Number.isFinite(x)&&x>0;
  if(typeof sample!=='function'||!finite(startTime)||!finite(endTime)||endTime<startTime||
-   !validTolerance(positionTolerance)||!validTolerance(scaleTolerance)||!validTolerance(rotationTolerance)||
+   !(positionTolerance===null||positionTolerance===undefined||positionTolerance===0||validTolerance(positionTolerance))||
+   !(scaleTolerance===null||scaleTolerance===undefined||scaleTolerance===0||validTolerance(scaleTolerance))||
+   !(rotationTolerance===null||rotationTolerance===undefined||rotationTolerance===0||validTolerance(rotationTolerance))||
    !(velocityTolerance===null||velocityTolerance===undefined||velocityTolerance===0||validTolerance(velocityTolerance))||
    !Number.isInteger(maxSamples)||maxSamples<2||!finite(minInterval)||minInterval<=0||
    !Number.isInteger(maxDepth)||maxDepth<0||
@@ -102,8 +104,9 @@ export function generateAdaptiveMotionSamples({
   const reconstructedRotation=interpolateQuaternion(A.q,B.q,u);
   const ep=distance(actual.p,approx.p),ev=actual.v&&approx.v?distance(actual.v,approx.v):0,
    es=distance(actual.s,lerp(A.s,B.s,u)),er=qAngle(actual.q,reconstructedRotation);
-  return {ep,ev,es,er,score:Math.max(ep/positionTolerance,
-   velocityTolerance>0&&actual.v&&approx.v?ev/velocityTolerance:0,es/scaleTolerance,er/rotationTolerance)};
+  return {ep,ev,es,er,score:Math.max(positionTolerance>0?ep/positionTolerance:0,
+   velocityTolerance>0&&actual.v&&approx.v?ev/velocityTolerance:0,
+   scaleTolerance>0?es/scaleTolerance:0,rotationTolerance>0?er/rotationTolerance:0)};
  };
  const readCertificate=(A,B)=>{
   let bounds;try{bounds=certifyInterval(A.t,B.t,{start:A,end:B,interpolation,tolerances:{position:positionTolerance,velocity:velocityTolerance,scale:scaleTolerance,rotation:rotationTolerance}});}catch(e){return {valid:false,reason:'certificate-error',message:String(e?.message??e)}}
