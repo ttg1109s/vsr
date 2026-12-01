@@ -26,44 +26,91 @@ export function sampleMotionTrack(track,time,{interpolation='linear'}={}){
  let lo=0,hi=a.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(a[m].t<=time)lo=m;else hi=m;}const A=a[lo],B=a[hi],dt=B.t-A.t,u=(time-A.t)/dt;
  const p=interpolation==='hermite'&&A.v&&B.v?hermite(A.p,A.v,B.p,B.v,dt,u):lerp(A.p,B.p,u);
  const v=interpolation==='hermite'&&A.v&&B.v?hermiteDerivative(A.p,A.v,B.p,B.v,dt,u):A.v&&B.v?lerp(A.v,B.v,u):undefined;
- // Quaternion normalized lerp (shortest path) is a stable fallback; SLERP is used except near parallel.
- let q=B.q.slice(),qa=A.q.slice();if(qa.reduce((sum,x,i)=>sum+x*q[i],0)<0)q=q.map(x=>-x);const dot=qa.reduce((sum,x,i)=>sum+x*q[i],0);let rot;
- if(dot>.9995)rot=normQuat(lerp(qa,q,u));else{const theta=Math.acos(Math.max(-1,Math.min(1,dot))),sin=Math.sin(theta);rot=normQuat(qa.map((x,i)=>x*Math.sin((1-u)*theta)/sin+q[i]*Math.sin(u*theta)/sin));}
+ const rot=interpolateQuaternion(A.q,B.q,u);
  return {t:time,p,v,q:rot,w:lerp(A.w,B.w,u),s:lerp(A.s,B.s,u),...(A.origin===B.origin&&A.origin!==undefined?{origin:A.origin}:{}),...(u<1?A.state!==undefined?{state:A.state}:{}:B.state!==undefined?{state:B.state}:{})};
 }
 function hermite(p0,v0,p1,v1,dt,u){const u2=u*u,u3=u2*u,h00=2*u3-3*u2+1,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;return p0.map((x,i)=>h00*x+h10*dt*v0[i]+h01*p1[i]+h11*dt*v1[i]);}
 function hermiteDerivative(p0,v0,p1,v1,dt,u){const u2=u*u,h00=(6*u2-6*u)/dt,h10=3*u2-4*u+1,h01=(-6*u2+6*u)/dt,h11=3*u2-2*u;return p0.map((x,i)=>h00*x+h10*v0[i]+h01*p1[i]+h11*v1[i]);}
-/** Adaptive presentation sampling. Mandatory boundaries are never dropped; the sample budget
- * applies to optional refinement only. Error is measured against midpoint reconstruction.
+/** Adaptive presentation sampling. Mandatory boundaries are never dropped.
+ * Validation probes are separate from stored LUT samples: an interval is retained only
+ * when refinement is required to meet the configured reconstruction tolerances.
  * Physics remains authoritative and is not modified by this sampler.
  */
 export function generateAdaptiveMotionSamples({
  sample,velocity=null,startTime,endTime,positionTolerance=1e-3,velocityTolerance=1e-2,
  scaleTolerance=1e-3,rotationTolerance=1e-3,maxSamples=4096,minInterval=1e-6,
- boundaries=[],interpolation='linear'
+ maxDepth=40,boundaries=[],interpolation='linear',diagnostics=null
 }={}){
+ const validTolerance=x=>Number.isFinite(x)&&x>0;
  if(typeof sample!=='function'||!finite(startTime)||!finite(endTime)||endTime<startTime||
-   !(positionTolerance>0)||!(scaleTolerance>0)||!(rotationTolerance>0)||
-   !Number.isInteger(maxSamples)||maxSamples<2||!(minInterval>0)||
+   !validTolerance(positionTolerance)||!validTolerance(scaleTolerance)||!validTolerance(rotationTolerance)||
+   !(velocityTolerance===null||velocityTolerance===undefined||velocityTolerance===0||validTolerance(velocityTolerance))||
+   !Number.isInteger(maxSamples)||maxSamples<2||!finite(minInterval)||minInterval<=0||
+   !Number.isInteger(maxDepth)||maxDepth<0||
    !['linear','hermite'].includes(interpolation))throw new TypeError('Invalid adaptive sampling configuration');
  const mandatory=[...new Set([startTime,endTime,...boundaries.filter(t=>finite(t)&&t>=startTime&&t<=endTime)])].sort((a,b)=>a-b);
- const cache=new Map(),get=t=>{if(!cache.has(t)){const raw=sample(t);cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v:velocity?velocity(t):raw.v??raw.velocity,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));}return cache.get(t);};
- for(const t of mandatory)get(t);
- const optionalBudget=Math.max(0,maxSamples-mandatory.length),refinementBudget={remaining:optionalBudget};
+ const cache=new Map();
+ let evaluationCount=0;
+ const get=t=>{
+   if(!cache.has(t)){
+     const raw=sample(t);evaluationCount++;
+     cache.set(t,normalizeMotionSample({t,p:raw.p??raw.position,v:velocity?velocity(t):raw.v??raw.velocity,q:raw.q??raw.orientation,w:raw.w??raw.angularVelocity,s:raw.s??raw.scale,origin:raw.origin,state:raw.state}));
+   }
+   return cache.get(t);
+ };
+ const stored=new Map();
+ for(const t of mandatory)stored.set(t,get(t));
+ const optionalBudget=Math.max(0,maxSamples-mandatory.length);
+ let optionalUsed=0,unresolved=[];
  const qAngle=(a,b)=>{const dot=Math.abs(a.reduce((sum,x,i)=>sum+x*b[i],0));return 2*Math.acos(Math.max(-1,Math.min(1,dot)));};
+ const errorAt=(A,B,t,actual)=>{
+   const approx=interpolationApprox(A,B,t,interpolation),u=(t-A.t)/(B.t-A.t);
+   const reconstructedRotation=interpolateQuaternion(A.q,B.q,u);
+   const ep=distance(actual.p,approx.p),ev=actual.v&&approx.v?distance(actual.v,approx.v):0,
+     es=distance(actual.s,lerp(A.s,B.s,u)),er=qAngle(actual.q,reconstructedRotation);
+   return {ep,ev,es,er,score:Math.max(ep/positionTolerance,
+     velocityTolerance>0&&actual.v&&approx.v?ev/velocityTolerance:0,
+     es/scaleTolerance,er/rotationTolerance)};
+ };
  const refine=(a,b,depth=0)=>{
-   if(refinementBudget.remaining<=0||b-a<=minInterval||depth>40)return;
-   const m=(a+b)/2;if(cache.has(m))return;
-   refinementBudget.remaining--;const A=get(a),B=get(b),M=get(m),approx=interpolationApprox(A,B,m,interpolation);
-   const ep=distance(M.p,approx.p),ev=M.v&&approx.v?distance(M.v,approx.v):0,
-     es=distance(M.s,lerp(A.s,B.s,.5)),er=qAngle(M.q, normQuat(lerp(A.q,B.q,.5)));
-   if(ep<=positionTolerance&&(velocityTolerance<=0||ev<=velocityTolerance)&&es<=scaleTolerance&&er<=rotationTolerance)return;
-   refine(a,m,depth+1);refine(m,b,depth+1);
+   const A=get(a),B=get(b),dt=b-a;
+   // Probe first: short intervals are not marked unresolved if they already meet tolerance.
+   const probes=[a+dt*.25,a+dt*.5,a+dt*.75];
+   let worst={score:0};
+   for(const t of probes){
+     const actual=get(t),err=errorAt(A,B,t,actual);
+     if(err.score>worst.score)worst={...err,t};
+   }
+   if(worst.score<=1)return;
+   if(dt<=minInterval||depth>=maxDepth){unresolved.push({startTime:a,endTime:b,reason:dt<=minInterval?'min-interval':'max-depth',maxErrorRatio:worst.score});return;}
+   if(optionalUsed>=optionalBudget){unresolved.push({startTime:a,endTime:b,reason:'sample-budget',maxErrorRatio:worst.score});return;}
+   const m=a+dt*.5;
+   // Promote midpoint to the stored LUT only when refinement is necessary.
+   stored.set(m,get(m));optionalUsed++;
+   refine(a,m,depth+1);
+   refine(m,b,depth+1);
  };
  for(let i=1;i<mandatory.length;i++)refine(mandatory[i-1],mandatory[i]);
- return [...cache.values()].sort((a,b)=>a.t-b.t);
+ if(diagnostics&&typeof diagnostics==='object'){
+   diagnostics.status=unresolved.length?'accuracy-unmet':'accuracy-met';
+   diagnostics.mandatorySamples=mandatory.length;
+   diagnostics.optionalSamples=optionalUsed;
+   diagnostics.totalSamples=stored.size;
+   diagnostics.evaluations=evaluationCount;
+   diagnostics.unresolvedIntervals=unresolved;
+   diagnostics.maxSamplesExceededByMandatory=mandatory.length>maxSamples;
+ }
+ return [...stored.values()].sort((a,b)=>a.t-b.t);
 }
-function interpolationApprox(A,B,t,mode='linear'){const u=(t-A.t)/(B.t-A.t),dt=B.t-A.t;return{p:mode==='hermite'&&A.v&&B.v?hermite(A.p,A.v,B.p,B.v,dt,u):lerp(A.p,B.p,u),v:A.v&&B.v?lerp(A.v,B.v,u):undefined};}
+function interpolateQuaternion(a,b,u){
+ let q=b.slice(),qa=a.slice();
+ if(qa.reduce((sum,x,i)=>sum+x*q[i],0)<0)q=q.map(x=>-x);
+ const dot=qa.reduce((sum,x,i)=>sum+x*q[i],0);
+ if(dot>.9995)return normQuat(lerp(qa,q,u));
+ const theta=Math.acos(Math.max(-1,Math.min(1,dot))),sin=Math.sin(theta);
+ return normQuat(qa.map((x,i)=>x*Math.sin((1-u)*theta)/sin+q[i]*Math.sin(u*theta)/sin));
+}
+function interpolationApprox(A,B,t,mode='linear'){const u=(t-A.t)/(B.t-A.t),dt=B.t-A.t;return{p:mode==='hermite'&&A.v&&B.v?hermite(A.p,A.v,B.p,B.v,dt,u):lerp(A.p,B.p,u),v:mode==='hermite'&&A.v&&B.v?hermiteDerivative(A.p,A.v,B.p,B.v,dt,u):A.v&&B.v?lerp(A.v,B.v,u):undefined};}
 export class MotionLUTPlayer{
  constructor(lut){if(lut?.kind!=='motion-lut'||!Array.isArray(lut.tracks))throw new TypeError('MotionLUTPlayer requires a motion-lut payload');this.lut=lut;this.time=lut.simulation.startTime;this.paused=false;}
  seek(t){const {startTime,endTime}=this.lut.simulation;if(!finite(t))throw new TypeError('Seek time must be finite');this.time=Math.max(startTime,Math.min(endTime,t));return this.sample(this.time);}
