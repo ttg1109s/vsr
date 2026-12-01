@@ -41,6 +41,36 @@ function hermiteDerivative(p0,v0,p1,v1,dt,u){const u2=u*u,h00=(6*u2-6*u)/dt,h10=
  * certifyInterval(a,b,context) to return conservative upper bounds for every enabled
  * channel; the caller is responsible for the validity of those bounds.
  */
+/** Certificate for a source that is mathematically linear in position/scale and follows
+ * constant-speed geodesic rotation over every requested interval. This is a source
+ * assertion: only use it when those assumptions are guaranteed by the motion model.
+ */
+export function certifyLinearMotionInterval(){
+ return {position:0,velocity:0,scale:0,rotation:0};
+}
+/** Certificate for exact quadratic position motion reconstructed with Hermite endpoint
+ * position/velocity, and constant scale plus constant/geodesic rotation. This helper
+ * does not inspect a source; callers must ensure the model assumptions hold.
+ */
+export function certifyQuadraticHermiteMotionInterval(){
+ return {position:0,velocity:0,scale:0,rotation:0};
+}
+/** Conservative certificate adapter for analytic position trajectories with a known
+ * acceleration bound M2 on [a,b]. For linear position interpolation, position error
+ * is <= M2*h^2/8. With cubic Hermite endpoint position/velocity and a known fourth
+ * derivative bound M4, position error is <= M4*h^4/384. Missing bounds remain uncertified.
+ * The caller must supply validated conservative bounds for all requested channels.
+ */
+export function createDerivativeBoundCertificate({interpolation='linear',positionAccelerationBound=null,positionFourthDerivativeBound=null,velocityErrorBound=null,scaleErrorBound=null,rotationErrorBound=null}={}){
+ if(!['linear','hermite'].includes(interpolation))throw new TypeError('Invalid interpolation mode');
+ for(const v of [positionAccelerationBound,positionFourthDerivativeBound,velocityErrorBound,scaleErrorBound,rotationErrorBound])if(v!==null&&(!finite(v)||v<0))throw new TypeError('Derivative/error bounds must be non-negative finite values');
+ return (a,b,{interpolation:mode='linear'}={})=>{
+  const h=b-a;let position;
+  if(mode==='linear'&&positionAccelerationBound!==null)position=positionAccelerationBound*h*h/8;
+  else if(mode==='hermite'&&positionFourthDerivativeBound!==null)position=positionFourthDerivativeBound*h**4/384;
+  return {position,velocity:velocityErrorBound,scale:scaleErrorBound,rotation:rotationErrorBound};
+ };
+}
 export function generateAdaptiveMotionSamples({
  sample,velocity=null,certifyInterval=null,startTime,endTime,positionTolerance=1e-3,velocityTolerance=1e-2,
  scaleTolerance=1e-3,rotationTolerance=1e-3,maxSamples=4096,minInterval=1e-6,
@@ -99,7 +129,7 @@ export function generateAdaptiveMotionSamples({
   }else{
    const probes=Array.from({length:7},(_,i)=>a+dt*(i+1)/8);let worst={score:0};
    for(const t of probes){const actual=get(t),err=errorAt(A,B,t,actual);if(err.score>worst.score)worst={...err,t};}
-   if(worst.score<=1){intervalResults.push({startTime:a,endTime:b,status:'estimated-accurate',maxProbeErrorRatio:worst.score});return;}
+   if(worst.score<=1){intervalResults.push({startTime:a,endTime:b,status:'unverified-estimate',maxProbeErrorRatio:worst.score});return;}
    if(dt<=minInterval||depth>=maxDepth){unresolved.push({startTime:a,endTime:b,reason:dt<=minInterval?'min-interval':'max-depth',maxProbeErrorRatio:worst.score});intervalResults.push({startTime:a,endTime:b,status:'accuracy-unmet'});return;}
    if(optionalUsed>=optionalBudget){unresolved.push({startTime:a,endTime:b,reason:'sample-budget',maxProbeErrorRatio:worst.score});intervalResults.push({startTime:a,endTime:b,status:'accuracy-unmet'});return;}
   }
@@ -107,12 +137,12 @@ export function generateAdaptiveMotionSamples({
  };
  for(let i=1;i<mandatory.length;i++)refine(mandatory[i-1],mandatory[i]);
  const hasUnresolved=unresolved.length>0;
- const status=certificationMode==='certified'?(hasUnresolved?'accuracy-unmet':'certified'):(hasUnresolved?'accuracy-unmet':'estimated-accurate');
+ const status=certificationMode==='certified'?(hasUnresolved?'accuracy-unmet':'certified'):(hasUnresolved?'accuracy-unmet':'unverified-estimate');
  if(diagnostics&&typeof diagnostics==='object'){diagnostics.status=status;diagnostics.certificationMode=certificationMode;
   diagnostics.mandatorySamples=mandatory.length;diagnostics.optionalSamples=optionalUsed;diagnostics.totalSamples=stored.size;
   diagnostics.evaluations=evaluationCount;diagnostics.unresolvedIntervals=unresolved;diagnostics.intervalResults=intervalResults;
   diagnostics.maxSamplesExceededByMandatory=mandatory.length>maxSamples;diagnostics.certifiedIntervals=intervalResults.filter(x=>x.status==='certified').length;
-  diagnostics.estimatedIntervals=intervalResults.filter(x=>x.status==='estimated-accurate').length;
+  diagnostics.estimatedIntervals=intervalResults.filter(x=>x.status==='estimated-accurate').length;diagnostics.unverifiedIntervals=intervalResults.filter(x=>x.status==='unverified-estimate').length;
  }
  const mustThrow=hasUnresolved&&(accuracyPolicy==='throw'||accuracyPolicy==='require-certified')||
   (accuracyPolicy==='require-certified'&&certificationMode!=='certified');
