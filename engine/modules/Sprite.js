@@ -4,8 +4,8 @@ import { getSpriteSimulationWorkerBackend } from './sprite/SpriteSimulationWorke
 function poseLocation(value) { return Array.isArray(value?.location) ? value.location : Array.isArray(value) && Array.isArray(value[0]) ? value[0] : Array.isArray(value) ? value : null; }
 function poseTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
  const tuple=value?.transform ?? (Array.isArray(value) && Array.isArray(value[0]) ? value[1] : undefined);
- if(Array.isArray(tuple)&&tuple.length===3)return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:String(tuple[2]??fallback.origin)};
- if(tuple&&typeof tuple==='object'){const rotation=tuple.rotation??tuple.rotate??fallback.rotate,scale=tuple.scale??fallback.scale,origin=tuple.origin??fallback.origin;return {rotate:Array.isArray(rotation)?Number(rotation[2]??fallback.rotate):Number(rotation),scale:Array.isArray(scale)?Number(scale[0]??fallback.scale):Number(scale),origin:Array.isArray(origin)?String(fallback.origin):String(origin)};}
+ if(Array.isArray(tuple)&&tuple.length===3)return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:Array.isArray(tuple[2])?tuple[2].slice():String(tuple[2]??fallback.origin)};
+ if(tuple&&typeof tuple==='object'){const rotation=tuple.rotation??tuple.rotate??fallback.rotate,scale=tuple.scale??fallback.scale,origin=tuple.origin??fallback.origin;return {rotate:Array.isArray(rotation)?Number(rotation[2]??fallback.rotate):Number(rotation),scale:Array.isArray(scale)?Number(scale[0]??fallback.scale):Number(scale),origin:Array.isArray(origin)?origin.slice():String(origin)};}
  return {...fallback};
 }
 function positionTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
@@ -14,7 +14,7 @@ function positionTransform(value, fallback={rotate:0,scale:1,origin:'center'}) {
  if(!Array.isArray(tuple))throw new TypeError('Sprite position.transform must be an array: [] or [rotate, scale, origin].');
  if(tuple.length===0)return {...fallback};
  if(tuple.length!==3)throw new TypeError('Sprite position.transform must be [] or [rotate, scale, origin].');
- return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:String(tuple[2]??fallback.origin)};
+ return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:Array.isArray(tuple[2])?tuple[2].slice():String(tuple[2]??fallback.origin)};
 }
 function sampleTransformKeys(keys,time,endTime,fallback) {
  if(!Array.isArray(keys)||!keys.length)return {...fallback};
@@ -115,7 +115,7 @@ export async function setSpriteProperty(engine, spriteId, prop, value, motionOve
             for (let index = 0; index < incomingLocation.length; index++) if (incomingLocation[index] !== null) target[index] = incomingLocation[index];
             const baseTransform=sampledActiveTransform || poseTransform(definition.position,current.transform||{rotate:0,scale:1,origin:'center'});
             const targetTransform=positionTransform(value,baseTransform);
-            if(!Number.isFinite(targetTransform.rotate)||!Number.isFinite(targetTransform.scale)||targetTransform.scale<=0||typeof targetTransform.origin!=='string'||!targetTransform.origin.trim())throw new TypeError('Sprite position.transform must be [finite rotate, positive scale, non-empty origin].');
+            if(!Number.isFinite(targetTransform.rotate)||!Number.isFinite(targetTransform.scale)||targetTransform.scale<=0||!(typeof targetTransform.origin==='string'&&targetTransform.origin.trim()||Array.isArray(targetTransform.origin)&&targetTransform.origin.length===3&&targetTransform.origin.every(Number.isFinite)))throw new TypeError('Sprite position.transform must be [finite rotate, positive scale, origin string or finite Vec3].');
             const baseMotion = definition.motion || { enable: false, duration: 0, path: null, easing: 'linear' };
             const motion = motionOverrides ? {
                 ...baseMotion,
@@ -503,7 +503,7 @@ export function getSpritePresentationData(engine, spriteId, action = null) {
         actionId: definition.action,
         action,
         layer: Number.isFinite(runtime.layer) ? runtime.layer : definition.layer,
-        position: { location: poseLocation(runtime.position) || poseLocation(definition.position), transform: [Number((runtime.transform||poseTransform(definition.position)).rotate), Number((runtime.transform||poseTransform(definition.position)).scale), String((runtime.transform||poseTransform(definition.position)).origin||'center')] },
+        position: { location: poseLocation(runtime.position) || poseLocation(definition.position), transform: [Number((runtime.transform||poseTransform(definition.position)).rotate), Number((runtime.transform||poseTransform(definition.position)).scale), (runtime.transform||poseTransform(definition.position)).origin||'center'] },
         motion: definition.motion || { enable: false, duration: 0, type: 'linear', easing: 'linear', step: [] },
         state: runtime.state ?? definition.state?.active ?? Object.keys(definition.state?.map || {})[0] ?? null,
         states: definition.state?.map || {},
