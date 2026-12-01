@@ -18,7 +18,7 @@ function resolveOrigin(origin, fallback='center') {
  if(!Object.hasOwn(NAMED_ORIGINS,key))throw new TypeError(`Unsupported Sprite origin '${value}'. Supported names: ${Object.keys(NAMED_ORIGINS).join(', ')}.`);
  return NAMED_ORIGINS[key].slice();
 }
-function interpolateOrigin(a,b,u) { const A=resolveOrigin(a),B=resolveOrigin(b); return A.map((v,i)=>v+(B[i]-v)*u); }
+function interpolateOrigin(a,b,u,fallback='center') { const A=resolveOrigin(a,fallback),B=resolveOrigin(b,fallback); return A.map((v,i)=>v+(B[i]-v)*u); }
 function poseTransform(value, fallback={rotate:0,scale:1,origin:[0,0,0]}) {
  const tuple=value?.transform ?? (Array.isArray(value) && Array.isArray(value[0]) ? value[1] : undefined);
  if(Array.isArray(tuple)&&tuple.length===3)return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:resolveOrigin(tuple[2],fallback.origin)};
@@ -31,15 +31,15 @@ function positionTransform(value, fallback={rotate:0,scale:1,origin:[0,0,0]}) {
  if(!Array.isArray(tuple))throw new TypeError('Sprite position.transform must be an array: [] or [rotate, scale, origin].');
  if(tuple.length===0)return {...fallback};
  if(tuple.length!==3)throw new TypeError('Sprite position.transform must be [] or [rotate, scale, origin].');
- return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:Array.isArray(tuple[2])?tuple[2].slice():String(tuple[2]??fallback.origin)};
+ return {rotate:Number(tuple[0]??fallback.rotate),scale:Number(tuple[1]??fallback.scale),origin:resolveOrigin(tuple[2],fallback.origin)};
 }
 function sampleTransformKeys(keys,time,endTime,fallback) {
  if(!Array.isArray(keys)||!keys.length)return {...fallback};
  const t=Math.max(0,Math.min(Number(time),Number(endTime)||0)),right=keys.findIndex(k=>k.time>=t);
- if(right<=0)return {rotate:keys[0].rotate,scale:keys[0].scale,origin:resolveOrigin(keys[0].origin,fallback.origin)};
- if(right<0)return {...keys.at(-1)};
+ if(right<0){const last=keys.at(-1);return {rotate:last.rotate,scale:last.scale,origin:resolveOrigin(last.origin,fallback.origin)};}
+ if(right===0)return {rotate:keys[0].rotate,scale:keys[0].scale,origin:resolveOrigin(keys[0].origin,fallback.origin)};
  const a=keys[right-1],b=keys[right],span=Math.max(1e-9,b.time-a.time),u=Math.max(0,Math.min(1,(t-a.time)/span));
- return {rotate:a.rotate+(b.rotate-a.rotate)*u,scale:a.scale+(b.scale-a.scale)*u,origin:interpolateOrigin(a.origin??fallback.origin,b.origin??fallback.origin,u)};
+ return {rotate:a.rotate+(b.rotate-a.rotate)*u,scale:a.scale+(b.scale-a.scale)*u,origin:interpolateOrigin(a.origin,b.origin,u,fallback.origin)};
 }
 
 function sampleSerializedSegments(segments, time, terminalClamp=true) {
