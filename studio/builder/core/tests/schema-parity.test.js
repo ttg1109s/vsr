@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { EFFECT_RUNNABLE_TYPES, EFFECT_PAYLOAD_TYPES, REQUIREMENT_CAPABILITIES } from '../registry.js';
 
 const schemaUrl = new URL('../../../../engine/schema/scenario.schema.json', import.meta.url);
 const schema = JSON.parse(await readFile(schemaUrl, 'utf8'));
@@ -72,4 +73,20 @@ test('vfx control enum differs between wrapper and inline schema contexts', () =
   );
   assert.ok(inlineRule);
   assert.deepEqual(inlineRule.then.properties.control.enum, ['start', 'stop', 'repeat', 'play', 'pause']);
+});
+
+
+test('Builder capability type registries match canonical schema type enums', () => {
+  assert.deepEqual(
+    schema.definitions.runnable_wrapper.properties.type.enum,
+    [...EFFECT_RUNNABLE_TYPES]
+  );
+  assert.deepEqual(
+    [...schema.definitions.effect_details.properties.type.enum].sort(),
+    [...EFFECT_PAYLOAD_TYPES, 'skip_all'].sort()
+  );
+  assert.deepEqual(
+    [...schema.definitions.requirement_check.properties.type.enum].sort(),
+    Object.keys(REQUIREMENT_CAPABILITIES).sort()
+  );
 });
