@@ -35,11 +35,8 @@ export const REQUIREMENT_CONTRACTS = Object.freeze({
   }),
   set: Object.freeze({
     required: ['subtype', 'target', 'property', 'op', 'value'],
-    subtypes: ['scene', 'router', 'action', 'characters', 'chat', 'chat_choice', 'automation', 'sprite'],
-    value: 'set-property-native-value',
-    runtimeNotes: {
-      sprite: 'Shape accepted by checkSingle, but ObjectRetrievers has no sprite retriever.'
-    }
+    subtypes: ['scene', 'router', 'action', 'characters', 'chat', 'chat_choice', 'automation'],
+    value: 'set-property-native-value'
   }),
   relationship: Object.freeze({
     required: ['target', 'character', 'op', 'value'],
