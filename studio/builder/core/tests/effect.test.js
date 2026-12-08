@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createEffectPayload,
+  validateRunnableList,
+  validateRequirementNode
+} from '../index.js';
+
+const validate = list => validateRunnableList(list, {
+  validateRequirement: validateRequirementNode
+});
+
+test('accepts set/state bool without operation', () => {
+  const result = validate([{
+    type: 'set', subtype: 'state', target: 'has_key',
+    dataType: 'bool', value: true
+  }]);
+  assert.equal(result.valid, true);
+});
+
+test('requires set/state operation for int and forbids it for bool/str', () => {
+  const missing = validate([{
+    type: 'set', subtype: 'state', target: 'score',
+    dataType: 'int', value: 2
+  }]);
+  assert.ok(missing.diagnostics.some(item => item.code === 'EFF_SET_STATE_OPERATION'));
+
+  const forbidden = validate([{
+    type: 'set', subtype: 'state', target: 'flag',
+    dataType: 'bool', operation: 'replace', value: true
+  }]);
+  assert.ok(forbidden.diagnostics.some(item => item.code === 'EFF_SET_STATE_OPERATION_FORBIDDEN'));
+});
+
+test('checks type/subtype-specific CMS value shapes', () => {
+  const valid = validate([{
+    type: 'cms', table: 'characters', id: 'player',
+    column: 'relationship', method: 'add', value: ['friend', 'npc_01']
+  }]);
+  assert.equal(valid.valid, true);
+
+  const invalid = validate([{
+    type: 'cms', table: 'characters', id: 'player',
+    column: 'relationship', method: 'add', value: 'friend'
+  }]);
+  assert.ok(invalid.diagnostics.some(item => item.code === 'EFF_CMS_VALUE'));
+});
+
+test('accepts notify default subtype and inline skip_all control payload', () => {
+  assert.equal(validate([{ type: 'notify', text: 'hello' }]).valid, true);
+  assert.equal(validate([{
+    type: 'effect',
+    inline: [{ type: 'notify', text: 'hello' }, { type: 'skip_all' }]
+  }]).valid, true);
+});
+
+test('distinguishes runnable wrapper fields from inline payload fields', () => {
+  const wrapperGate = validate([{
+    type: 'set', subtype: 'state', target: 'flag',
+    dataType: 'bool', value: true,
+    req: { logic: 'AND', check: [{ type: 'state', property: 'ready', op: '==', value: true }] }
+  }]);
+  assert.equal(wrapperGate.valid, true);
+
+  const inlineGate = validate([{
+    type: 'effect',
+    inline: { type: 'set', subtype: 'state', target: 'flag', dataType: 'bool', value: true, req: {} }
+  }]);
+  assert.ok(inlineGate.diagnostics.some(item => item.code === 'EFF_UNKNOWN_FIELD'));
+});
+
+test('detects recursive effect templates', () => {
+  const result = validate([{ type: 'effect', ref: 'loop' }]);
+  // No template is supplied, so the first diagnostic is a missing reference.
+  assert.ok(result.diagnostics.some(item => item.code === 'EFF_TEMPLATE_NOT_FOUND'));
+
+  const cyclic = validateRunnableList([{ type: 'effect', ref: 'loop' }], {
+    templates: { loop: [{ type: 'effect', ref: 'loop' }] },
+    validateRequirement: validateRequirementNode
+  });
+  assert.ok(cyclic.diagnostics.some(item => item.code === 'EFF_TEMPLATE_CYCLE'));
+});
+
+test('creates branch-aware payload defaults', () => {
+  const boolState = createEffectPayload('set', 'state', { dataType: 'bool', value: true });
+  assert.equal(Object.hasOwn(boolState, 'operation'), false);
+
+  const emptyCms = createEffectPayload('cms', 'characters', { method: 'empty' });
+  assert.equal(Object.hasOwn(emptyCms, 'value'), false);
+
+  const moveList = createEffectPayload('characters', 'moving', { exec: 'set', property: 'moveList' });
+  assert.deepEqual(moveList.value, []);
+});
