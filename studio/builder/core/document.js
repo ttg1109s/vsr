@@ -158,6 +158,22 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
     }
   }
 
+  if (type === 'characters' && runnable.subtype === 'moving' &&
+      runnable.property === 'moveList') {
+    const entries = runnable.exec === 'set' && Array.isArray(runnable.value)
+      ? runnable.value
+      : ['add', 'replace'].includes(runnable.exec) && isRecord(runnable.value)
+        ? [runnable.value] : [];
+    entries.forEach((entry, index) => {
+      if (typeof entry?.scene_id === 'string' && !isDynamic(entry.scene_id) &&
+          !has(scenario.scenes, entry.scene_id)) {
+        const valuePath = runnable.exec === 'set'
+          ? `${path}.value[${index}].scene_id`
+          : `${path}.value.scene_id`;
+        add('REF_MOVE_SCENE_MISSING', `Move entry Scene không tồn tại: '${entry.scene_id}'.`, valuePath);
+      }
+    });
+  }
   if (type === 'characters' && runnable.subtype === 'mng_items' &&
       typeof runnable.value === 'string' && !isDynamic(runnable.value) &&
       !has(scenario.itemInfo, runnable.value)) {
