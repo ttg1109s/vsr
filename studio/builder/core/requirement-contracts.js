@@ -14,7 +14,7 @@ export const REQUIREMENT_CONTRACTS = Object.freeze({
     hand: Object.freeze({
       required: ['op', 'value'],
       optional: ['broken'],
-      operators: ['has', '!has', '==', '!=', '>', '>=', '<', '<='],
+      operators: ['has', '!has', '=='],
       value: 'item-id-or-ordered-item-id-array'
     }),
     usage: Object.freeze({
