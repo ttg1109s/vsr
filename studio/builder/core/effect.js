@@ -213,7 +213,7 @@ function validateFallingConfig(config, path, add) {
   }
 }
 
-function validateManageConfig(config, path, add, visitRunnable) {
+function validateManageConfig(config, path, add, visitRunnable, templateStack = new Set()) {
   if (!isRecord(config)) {
     add('EFF_MANAGE_INLINE', 'manage_effect.inline phải là object cấu hình.', path);
     return;
@@ -255,7 +255,7 @@ function validateManageConfig(config, path, add, visitRunnable) {
     if (!isRecord(config.content) || !isNonEmptyString(config.content.type)) {
       add('EFF_MANAGE_CONTENT', 'add_effect yêu cầu content là một Runnable hợp lệ.', joinPath(path, 'content'));
     } else {
-      visitRunnable(config.content, joinPath(path, 'content'), new Set());
+      visitRunnable(config.content, joinPath(path, 'content'), templateStack);
     }
   } else if (config.content !== undefined) {
     add('EFF_MANAGE_CONTENT_UNUSED', 'content chỉ được dùng với subtype=add_effect.', joinPath(path, 'content'), 'warning');
@@ -294,7 +294,7 @@ function validatePayload(payload, path, add, options = {}) {
 
   if (payload.type === 'manage_effect') {
     if (!Object.hasOwn(payload, 'inline')) add('EFF_FIELD_REQUIRED', 'manage_effect yêu cầu inline configuration.', joinPath(path, 'inline'));
-    else validateManageConfig(payload.inline, joinPath(path, 'inline'), add, options.visitRunnable);
+    else validateManageConfig(payload.inline, joinPath(path, 'inline'), add, options.visitRunnable, options.templateStack);
     const allowed = options.wrapperContext ? ['type', 'inline', 'skip', 'req'] : ['type', 'inline'];
     for (const key of Object.keys(payload)) {
       if (!allowed.includes(key)) add('EFF_UNKNOWN_FIELD', `Trường không được hỗ trợ cho manage_effect payload: ${key}.`, joinPath(path, key));
@@ -563,8 +563,9 @@ export function validateRunnableList(list, options = {}) {
     items.forEach((item, index) => visitRunnable(item, joinPath(listPath, index), templateStack));
   };
 
-  const visitPayloadWithContext = (payload, payloadPath, wrapperContext = false) => validatePayload(payload, payloadPath, add, {
+  const visitPayloadWithContext = (payload, payloadPath, wrapperContext = false, templateStack = new Set()) => validatePayload(payload, payloadPath, add, {
     wrapperContext,
+    templateStack,
     visitRunnable: (runnable, runnablePath, stack) => visitRunnable(runnable, runnablePath, stack)
   });
 
@@ -607,7 +608,7 @@ export function validateRunnableList(list, options = {}) {
         if (Array.isArray(runnable.inline)) {
           if (runnable.inline.length === 0) add('EFF_INLINE_EMPTY', 'effect.inline array phải có ít nhất một Runnable theo schema.', joinPath(runnablePath, 'inline'));
           visitList(runnable.inline, joinPath(runnablePath, 'inline'), templateStack);
-        } else visitPayloadWithContext(runnable.inline, joinPath(runnablePath, 'inline'));
+        } else visitPayloadWithContext(runnable.inline, joinPath(runnablePath, 'inline'), false, templateStack);
       }
       if (runnable.ref === undefined && runnable.inline === undefined) {
         add('EFF_EFFECT_CONTENT_REQUIRED', 'Runnable type=effect cần ref hoặc inline.', runnablePath);
@@ -617,11 +618,11 @@ export function validateRunnableList(list, options = {}) {
 
     if (runnable.type === 'manage_effect') {
       if (!Object.hasOwn(runnable, 'inline')) add('EFF_FIELD_REQUIRED', 'manage_effect yêu cầu inline configuration.', joinPath(runnablePath, 'inline'));
-      else validateManageConfig(runnable.inline, joinPath(runnablePath, 'inline'), add, visitRunnable);
+      else validateManageConfig(runnable.inline, joinPath(runnablePath, 'inline'), add, visitRunnable, templateStack);
       return;
     }
 
-    visitPayloadWithContext(runnable, runnablePath, true);
+    visitPayloadWithContext(runnable, runnablePath, true, templateStack);
   };
 
   visitList(list, path);
