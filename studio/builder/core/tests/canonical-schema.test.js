@@ -130,7 +130,7 @@ test('canonical schema validates nested set.sprite falling configuration', () =>
 });
 
 
-test('canonical schema accepts nested sprite position values in inline effect_details', () => {
+test('canonical schema accepts nested sprite position values in inline effect_details after duplicate branch alignment', () => {
   const scenario = minimalScenario();
   scenario.scenes.start.routers.main.loop = {
     enter: [{
