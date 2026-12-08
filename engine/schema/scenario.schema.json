@@ -2373,7 +2373,8 @@
                         "layer",
                         "position",
                         "scale",
-                        "rotate"
+                        "rotate",
+                        "transform"
                       ]
                     },
                     "value": {
@@ -3958,26 +3959,60 @@
                 },
                 "then": {
                   "required": [
-                    "property",
-                    "value"
+                    "property"
                   ],
                   "properties": {
                     "field": {
                       "enum": [
                         "current",
-                        "max"
+                        "max",
+                        "unknown"
                       ],
                       "default": "current"
-                    },
-                    "mode": {
-                      "enum": [
-                        "set",
-                        "adjust",
-                        "full"
-                      ],
-                      "default": "adjust"
                     }
-                  }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "field": {
+                            "const": "unknown"
+                          }
+                        },
+                        "required": [
+                          "field"
+                        ]
+                      },
+                      "then": {
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "enum": [
+                              "disable",
+                              "enable"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "required": [
+                          "value"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "enum": [
+                              "set",
+                              "adjust",
+                              "full"
+                            ],
+                            "default": "adjust"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               {
@@ -4324,7 +4359,8 @@
                         "layer",
                         "position",
                         "scale",
-                        "rotate"
+                        "rotate",
+                        "transform"
                       ]
                     },
                     "value": {
@@ -4566,7 +4602,8 @@
                         "layer",
                         "position",
                         "scale",
-                        "rotate"
+                        "rotate",
+                        "transform"
                       ]
                     },
                     "value": {
@@ -5580,7 +5617,8 @@
                   "layer",
                   "position",
                   "scale",
-                  "rotate"
+                  "rotate",
+                  "transform"
                 ]
               },
               "target": {
@@ -5802,7 +5840,9 @@
             "max",
             "x",
             "y",
-            "z"
+            "z",
+            "r",
+            "s"
           ]
         },
         "broken": {
@@ -5921,20 +5961,15 @@
                   ]
                 },
                 "then": {
-                  "required": [
-                    "field"
-                  ],
+                  "required": [],
                   "properties": {
-                    "field": {
-                      "const": "active"
-                    },
                     "value": {
                       "type": "string"
                     },
                     "op": {
                       "enum": [
-                        "==",
-                        "!="
+                        "has",
+                        "!has"
                       ]
                     }
                   }
