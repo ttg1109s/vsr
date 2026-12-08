@@ -113,9 +113,6 @@ export function validateRunnableList(list, options = {}) {
     if (payload.type === 'notify' && payload.subtype !== undefined && !EFFECT_CAPABILITIES.notify.includes(payload.subtype)) {
       add('EFF_NOTIFY_SUBTYPE', `notify subtype không hợp lệ: ${String(payload.subtype)}.`, joinPath(payloadPath, 'subtype'));
     }
-    if (payload.type === 'vfx' && payload.subtype !== undefined && !EFFECT_CAPABILITIES.vfx.includes(payload.subtype)) {
-      add('EFF_VFX_SUBTYPE', `vfx subtype không hợp lệ: ${String(payload.subtype)}.`, joinPath(payloadPath, 'subtype'));
-    }
   };
 
   visitList(list, path);
