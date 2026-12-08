@@ -80,9 +80,18 @@ export const EFFECT_CONTRACTS = Object.freeze({
     })
   }),
   notify: Object.freeze({
-    default: f(['text'], ['title', 'level', 'category', 'dedupeKey', 'priority', 'durationMs', 'soundProfile']),
-    toast: f(['text'], ['title', 'level', 'category', 'dedupeKey', 'priority', 'durationMs', 'soundProfile']),
-    modal: f(['text'], ['title', 'level', 'category', 'dedupeKey', 'priority', 'durationMs', 'soundProfile'])
+    default: f(['text'], ['title', 'level', 'category', 'dedupeKey', 'priority', 'durationMs', 'soundProfile'], {
+      level: ['info', 'success', 'warning', 'danger', 'special'],
+      soundProfile: ['default', 'soft', 'success', 'warning', 'critical', 'special']
+    }),
+    toast: f(['text'], ['title', 'level', 'category', 'dedupeKey', 'priority', 'durationMs', 'soundProfile'], {
+      level: ['info', 'success', 'warning', 'danger', 'special'],
+      soundProfile: ['default', 'soft', 'success', 'warning', 'critical', 'special']
+    }),
+    modal: f(['text'], ['title', 'level', 'category', 'dedupeKey', 'priority', 'durationMs', 'soundProfile'], {
+      level: ['info', 'success', 'warning', 'danger', 'special'],
+      soundProfile: ['default', 'soft', 'success', 'warning', 'critical', 'special']
+    })
   }),
   vfx: Object.freeze({
     // Presentation adapter owns the supported subtype set. The engine passes
