@@ -110,6 +110,68 @@ function validatePrimitive(value, expected, path, add) {
   if (valid && !valid(value)) add('EFF_FIELD_TYPE', `Trường phải có kiểu ${expected}.`, path);
 }
 
+function validateFallingConfig(config, path, add) {
+  if (typeof config === 'boolean') return;
+  if (!isRecord(config)) {
+    add('EFF_FALLING_TYPE', 'falling phải là boolean hoặc object cấu hình.', path);
+    return;
+  }
+  const numeric = {
+    maxDuration: v => typeof v === 'number' && v > 0,
+    fixedDt: v => typeof v === 'number' && v > 0,
+    restLinearThreshold: v => typeof v === 'number' && v >= 0,
+    restAngularThreshold: v => typeof v === 'number' && v >= 0,
+    restDwell: v => typeof v === 'number' && v >= 0,
+    radius: v => typeof v === 'number' && v > 0,
+    offset: v => typeof v === 'number',
+    planeOffset: v => typeof v === 'number'
+  };
+  const allowed = new Set([
+    'enable', 'maxDuration', 'maxTicks', 'fixedDt', 'restLinearThreshold',
+    'restAngularThreshold', 'restDwell', 'stopWhenResting', 'environment',
+    'world', 'terminalPolicy', 'sampleEveryTicks'
+  ]);
+  for (const key of Object.keys(config)) if (!allowed.has(key)) add('EFF_FALLING_FIELD', `falling không hỗ trợ trường '${key}'.`, joinPath(path, key));
+  for (const key of ['enable', 'stopWhenResting']) {
+    if (config[key] !== undefined && typeof config[key] !== 'boolean') add('EFF_FALLING_FIELD_TYPE', `${key} phải là boolean.`, joinPath(path, key));
+  }
+  for (const key of Object.keys(numeric)) {
+    if (config[key] !== undefined && !numeric[key](config[key])) add('EFF_FALLING_FIELD_RANGE', `falling.${key} không hợp lệ.`, joinPath(path, key));
+  }
+  for (const key of ['maxTicks', 'sampleEveryTicks']) {
+    if (config[key] !== undefined && (!Number.isSafeInteger(config[key]) || config[key] < 1)) add('EFF_FALLING_FIELD_RANGE', `${key} phải là số nguyên dương.`, joinPath(path, key));
+  }
+  if (config.terminalPolicy !== undefined && !['supported-and-resting', 'simulation-limit', 'manual'].includes(config.terminalPolicy)) {
+    add('EFF_FALLING_TERMINAL_POLICY', 'terminalPolicy không hợp lệ.', joinPath(path, 'terminalPolicy'));
+  }
+  if (config.environment !== undefined) {
+    if (!Array.isArray(config.environment)) add('EFF_FALLING_ENVIRONMENT', 'environment phải là array.', joinPath(path, 'environment'));
+    else config.environment.forEach((item, index) => {
+      const itemPath = joinPath(joinPath(path, 'environment'), index);
+      if (!isRecord(item)) add('EFF_FALLING_ENVIRONMENT_ITEM', 'Environment collider phải là object.', itemPath);
+      else {
+        if (item.shape !== undefined && !['plane', 'sphere', 'box'].includes(item.shape)) add('EFF_FALLING_SHAPE', 'shape không hợp lệ.', joinPath(itemPath, 'shape'));
+        if (item.radius !== undefined && !(typeof item.radius === 'number' && item.radius > 0)) add('EFF_FALLING_RADIUS', 'radius phải lớn hơn 0.', joinPath(itemPath, 'radius'));
+        for (const key of ['position', 'normal', 'halfExtents']) {
+          if (item[key] !== undefined && (!Array.isArray(item[key]) || item[key].length !== 3 || !item[key].every(Number.isFinite))) {
+            add('EFF_FALLING_VEC3', `${key} phải là Vec3 gồm ba số hữu hạn.`, joinPath(itemPath, key));
+          }
+        }
+      }
+    });
+  }
+  if (config.world !== undefined) {
+    if (!isRecord(config.world)) add('EFF_FALLING_WORLD', 'world phải là object.', joinPath(path, 'world'));
+    else {
+      if (config.world.dimension !== undefined && !['2D', '3D'].includes(config.world.dimension)) add('EFF_FALLING_WORLD_DIMENSION', 'dimension không hợp lệ.', joinPath(path, 'world.dimension'));
+      if (config.world.plane !== undefined && !['XY', 'XZ', 'YZ'].includes(config.world.plane)) add('EFF_FALLING_WORLD_PLANE', 'plane không hợp lệ.', joinPath(path, 'world.plane'));
+      if (config.world.gravity !== undefined && (!Array.isArray(config.world.gravity) || config.world.gravity.length !== 3 || !config.world.gravity.every(Number.isFinite))) {
+        add('EFF_FALLING_VEC3', 'gravity phải là Vec3 gồm ba số hữu hạn.', joinPath(path, 'world.gravity'));
+      }
+    }
+  }
+}
+
 function validateManageConfig(config, path, add, visitRunnable) {
   if (!isRecord(config)) {
     add('EFF_MANAGE_INLINE', 'manage_effect.inline phải là object cấu hình.', path);
@@ -299,16 +361,23 @@ function validatePayload(payload, path, add, options = {}) {
           if (value.rotate !== undefined && (typeof value.rotate !== 'number' || !Number.isFinite(value.rotate))) add('EFF_SPRITE_TRANSFORM_ROTATE', 'transform.rotate phải là số hữu hạn.', joinPath(path, 'value.rotate'));
         }
       }
-      if (payload.property === 'position' && !isResolver(value) &&
-          (!Array.isArray(value) || value.length !== 2 || !Array.isArray(value[0]) || !Array.isArray(value[1]))) {
-        add('EFF_SPRITE_POSITION', 'set/sprite position yêu cầu tuple [location, transform] hoặc resolver expression.', joinPath(path, 'value'));
+      if (payload.property === 'position' && !isResolver(value)) {
+        const validLocation = Array.isArray(value?.[0]) && value[0].length <= 3 &&
+          value[0].every(axis => axis === null || (typeof axis === 'number' && Number.isFinite(axis)));
+        const transform = value?.[1];
+        const validTransform = Array.isArray(transform) &&
+          (transform.length === 0 || (transform.length === 3 &&
+            (transform[0] === null || Number.isFinite(transform[0])) &&
+            (transform[1] === null || (Number.isFinite(transform[1]) && transform[1] > 0)) &&
+            (transform[2] === null || typeof transform[2] === 'string')));
+        if (!Array.isArray(value) || value.length !== 2 || !validLocation || !validTransform) {
+          add('EFF_SPRITE_POSITION', 'set/sprite position yêu cầu tuple [location Vec3?, transform [] hoặc [rotate, positive scale, origin]].', joinPath(path, 'value'));
+        }
       }
       if (payload.property === 'position') {
         for (const key of ['motion', 'duration', 'easing', 'falling', 'impact', 'impact_physic']) {
           if (payload[key] === undefined) continue;
-          if (key === 'falling' && typeof payload[key] !== 'boolean' && !isRecord(payload[key])) {
-            add('EFF_FALLING_TYPE', 'falling phải là boolean hoặc object cấu hình.', joinPath(path, key));
-          }
+          if (key === 'falling') validateFallingConfig(payload[key], joinPath(path, key), add);
         }
       } else {
         for (const key of ['motion', 'duration', 'easing', 'falling', 'impact', 'impact_physic']) {
