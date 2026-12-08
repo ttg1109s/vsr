@@ -99,6 +99,10 @@ test('accepts schema-common hide field and warns when handler ignores it', () =>
   assert.ok(result.diagnostics.some(item => item.code === 'EFF_HIDE_UNUSED' && item.severity === 'warning'));
   assert.equal(result.diagnostics.some(item => item.code === 'EFF_UNKNOWN_FIELD'), false);
 
+  const itemHide = validate([{ type: 'item', subtype: 'stats', target: 'sword', property: 'damage', value: 1, hide: true }]);
+  assert.equal(itemHide.valid, true);
+  assert.equal(itemHide.diagnostics.some(item => item.code === 'EFF_HIDE_UNUSED'), false);
+
   const invalidType = validate([{ type: 'skip_all', hide: 'yes' }]);
   assert.ok(invalidType.diagnostics.some(item => item.code === 'EFF_HIDE_TYPE'));
 });
