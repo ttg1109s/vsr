@@ -121,7 +121,7 @@ test('validateReferences parses the full chat choice ID after the first separato
         choice: { group1: [{ id: 'choice:variant', effect: [] }] }
       }
     },
-    scenes: { entry: { routers: { main: { actions: ['open'] } } },
+    scenes: { entry: { routers: { main: { actions: ['open'] } } } },
     templates: { requirements: {}, effects: {} }
   });
   assert.equal(
