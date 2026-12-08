@@ -1,8 +1,8 @@
 /**
  * Authoring contracts derived from both scenario.schema.json and the engine
- * dispatch/strategy implementations. "required" is the runtime-required
- * authoring surface; "schemaRequired" records stricter schema requirements
- * where the two disagree. Fields are intentionally subtype-specific.
+ * dispatch/strategy implementations. Required fields reflect the runtime
+ * handler branch; schema/runtime differences are called out in runtime notes
+ * and diagnostics. Fields are intentionally subtype-specific.
  *
  * Engine sources reviewed:
  * Effect.js, effect/Strategies.js, SetEffects.js, Item.js, Character.js,
