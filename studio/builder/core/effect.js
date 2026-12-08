@@ -164,9 +164,6 @@ function validateFallingConfig(config, path, add) {
     restLinearThreshold: v => typeof v === 'number' && v >= 0,
     restAngularThreshold: v => typeof v === 'number' && v >= 0,
     restDwell: v => typeof v === 'number' && v >= 0,
-    radius: v => typeof v === 'number' && v > 0,
-    offset: v => typeof v === 'number',
-    planeOffset: v => typeof v === 'number'
   };
   const allowed = new Set([
     'enable', 'maxDuration', 'maxTicks', 'fixedDt', 'restLinearThreshold',
@@ -192,8 +189,11 @@ function validateFallingConfig(config, path, add) {
       const itemPath = joinPath(joinPath(path, 'environment'), index);
       if (!isRecord(item)) add('EFF_FALLING_ENVIRONMENT_ITEM', 'Environment collider phải là object.', itemPath);
       else {
+        if (item.id !== undefined && typeof item.id !== 'string') add('EFF_FALLING_ENVIRONMENT_ID', 'id phải là string.', joinPath(itemPath, 'id'));
         if (item.shape !== undefined && !['plane', 'sphere', 'box'].includes(item.shape)) add('EFF_FALLING_SHAPE', 'shape không hợp lệ.', joinPath(itemPath, 'shape'));
         if (item.radius !== undefined && !(typeof item.radius === 'number' && item.radius > 0)) add('EFF_FALLING_RADIUS', 'radius phải lớn hơn 0.', joinPath(itemPath, 'radius'));
+        if (item.offset !== undefined && (typeof item.offset !== 'number' || !Number.isFinite(item.offset))) add('EFF_FALLING_OFFSET', 'offset phải là số hữu hạn.', joinPath(itemPath, 'offset'));
+        if (item.enabled !== undefined && typeof item.enabled !== 'boolean') add('EFF_FALLING_ENABLED', 'enabled phải là boolean.', joinPath(itemPath, 'enabled'));
         for (const key of ['position', 'normal', 'halfExtents']) {
           if (item[key] !== undefined && (!Array.isArray(item[key]) || item[key].length !== 3 || !item[key].every(Number.isFinite))) {
             add('EFF_FALLING_VEC3', `${key} phải là Vec3 gồm ba số hữu hạn.`, joinPath(itemPath, key));
@@ -207,6 +207,9 @@ function validateFallingConfig(config, path, add) {
     else {
       if (config.world.dimension !== undefined && !['2D', '3D'].includes(config.world.dimension)) add('EFF_FALLING_WORLD_DIMENSION', 'dimension không hợp lệ.', joinPath(path, 'world.dimension'));
       if (config.world.plane !== undefined && !['XY', 'XZ', 'YZ'].includes(config.world.plane)) add('EFF_FALLING_WORLD_PLANE', 'plane không hợp lệ.', joinPath(path, 'world.plane'));
+      if (config.world.planeOffset !== undefined && (typeof config.world.planeOffset !== 'number' || !Number.isFinite(config.world.planeOffset))) add('EFF_FALLING_WORLD_OFFSET', 'planeOffset phải là số hữu hạn.', joinPath(path, 'world.planeOffset'));
+      if (config.world.velocityIterations !== undefined && (!Number.isSafeInteger(config.world.velocityIterations) || config.world.velocityIterations < 1)) add('EFF_FALLING_WORLD_ITERATIONS', 'velocityIterations phải là số nguyên dương.', joinPath(path, 'world.velocityIterations'));
+      if (config.world.positionIterations !== undefined && (!Number.isSafeInteger(config.world.positionIterations) || config.world.positionIterations < 0)) add('EFF_FALLING_WORLD_ITERATIONS', 'positionIterations phải là số nguyên không âm.', joinPath(path, 'world.positionIterations'));
       if (config.world.gravity !== undefined && (!Array.isArray(config.world.gravity) || config.world.gravity.length !== 3 || !config.world.gravity.every(Number.isFinite))) {
         add('EFF_FALLING_VEC3', 'gravity phải là Vec3 gồm ba số hữu hạn.', joinPath(path, 'world.gravity'));
       }
