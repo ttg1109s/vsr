@@ -101,7 +101,7 @@ export const EFFECT_CONTRACTS = Object.freeze({
       'loop', 'loopSecond', 'control', 'repeat'
     ], {
       format: ['photo', 'video', 'sound'],
-      control: ['start', 'stop', 'repeat', 'play', 'pause', 'resume']
+      control: ['start', 'stop', 'repeat', 'play', 'pause']
     })
   }),
   timer: Object.freeze({
