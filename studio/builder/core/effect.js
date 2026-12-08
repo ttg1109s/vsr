@@ -358,6 +358,9 @@ function validatePayload(payload, path, add, options = {}) {
       add('EFF_ENUM', `${payload.type}.${key} không hợp lệ: ${String(payload[key])}.`, joinPath(path, key));
     }
   }
+  if (payload.type === 'vfx' && !options.wrapperContext && payload.control === 'resume') {
+    add('EFF_VFX_INLINE_CONTROL', 'vfx.control=resume được schema cho phép ở Runnable wrapper nhưng không được phép trong inline effect_details.', joinPath(path, 'control'));
+  }
 
   const commonTypes = {
     target: 'string', source: 'string', property: 'string', id: 'string',
