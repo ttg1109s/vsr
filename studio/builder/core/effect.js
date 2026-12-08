@@ -285,7 +285,9 @@ function validatePayload(payload, path, add, options = {}) {
     return;
   }
   if (payload.type === 'skip_all') {
-    const allowed = options.wrapperContext ? new Set(['type', 'skip', 'req']) : new Set(['type']);
+    const allowed = options.wrapperContext ? new Set(['type', 'skip', 'req', 'hide']) : new Set(['type', 'hide']);
+    if (payload.hide !== undefined && typeof payload.hide !== 'boolean') add('EFF_HIDE_TYPE', 'hide phải là boolean.', joinPath(path, 'hide'));
+    if (payload.hide === true) add('EFF_HIDE_UNUSED', 'hide không có tác dụng với skip_all.', joinPath(path, 'hide'), 'warning');
     for (const key of Object.keys(payload)) {
       if (!allowed.has(key)) add('EFF_SKIP_ALL_FIELD', `skip_all payload không dùng trường '${key}'.`, joinPath(path, key), 'warning');
     }
@@ -299,7 +301,9 @@ function validatePayload(payload, path, add, options = {}) {
   if (payload.type === 'manage_effect') {
     if (!Object.hasOwn(payload, 'inline')) add('EFF_FIELD_REQUIRED', 'manage_effect yêu cầu inline configuration.', joinPath(path, 'inline'));
     else validateManageConfig(payload.inline, joinPath(path, 'inline'), add, options.visitRunnable, options.templateStack);
-    const allowed = options.wrapperContext ? ['type', 'inline', 'skip', 'req'] : ['type', 'inline'];
+    const allowed = options.wrapperContext ? ['type', 'inline', 'skip', 'req', 'hide'] : ['type', 'inline', 'hide'];
+    if (payload.hide !== undefined && typeof payload.hide !== 'boolean') add('EFF_HIDE_TYPE', 'hide phải là boolean.', joinPath(path, 'hide'));
+    if (payload.hide === true) add('EFF_HIDE_UNUSED', 'hide không có tác dụng với manage_effect.', joinPath(path, 'hide'), 'warning');
     for (const key of Object.keys(payload)) {
       if (!allowed.includes(key)) add('EFF_UNKNOWN_FIELD', `Trường không được hỗ trợ cho manage_effect payload: ${key}.`, joinPath(path, key));
     }
