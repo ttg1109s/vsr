@@ -172,6 +172,7 @@ function scanScenario(scenario, includeStructure = true) {
       });
       diagnostics.push(...result.diagnostics);
     }
+    if (!Array.isArray(list)) return;
     const inspect = (runnable, runnablePath) => {
       if (!isRecord(runnable)) return;
       if (isRecord(runnable.req)) validateRequirementReferences(runnable.req, scenario, `${runnablePath}.req`, diagnostics, templates);
@@ -200,7 +201,8 @@ function scanScenario(scenario, includeStructure = true) {
     }
     if (!isRecord(value)) return;
     for (const [key, child] of Object.entries(value)) {
-      if (path === ' = path === '$' ? key : `${path}.${key}`;
+      if (path === '$' && key === 'templates') continue;
+      const childPath = path === '$' ? key : `${path}.${key}`;
       if (key === 'req') {
         if (includeStructure) {
           const result = validateRequirementNode(child, { templates, path: childPath });
@@ -331,7 +333,7 @@ export function createStudioDocument(scenario) {
       }),
       ...options
     }),
-    validateReferences: () => validationResult(scanScenario(data)),
-    validateAll: () => validationResult(scanScenario(data))
+    validateReferences: () => validationResult(scanScenario(data, false)),
+    validateAll: () => validationResult(scanScenario(data, true))
   });
 }
