@@ -44,3 +44,11 @@ export {
 } from './effect.js';
 
 export { createStudioDocument } from './document.js';
+
+export {
+  EFFECT_CONTRACTS,
+  EFFECT_COMMON_WRAPPER_FIELDS,
+  EFFECT_WRAPPER_FIELDS,
+  MANAGE_EFFECT_CONTRACT,
+  EFFECT_RUNTIME_NOTES
+} from './effect-contracts.js';
