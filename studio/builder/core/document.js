@@ -142,16 +142,6 @@ function validateEffectReferences(runnable, scenario, path, diagnostics) {
       add('REF_CMS_TARGET_MISSING', `CMS Character không tồn tại: '${runnable.id}'.`, `${path}.id`);
     }
   }
-  if (type === 'effect' && isNonEmptyString(runnable.ref)) return;
-  if (type === 'effect' && isRecord(runnable.inline) && isNonEmptyString(runnable.inline.type)) {
-    validateEffectReferences(runnable.inline, scenario, `${path}.inline`, diagnostics);
-  }
-  if (type === 'effect' && Array.isArray(runnable.inline)) {
-    runnable.inline.forEach((child, index) => validateEffectReferences(child, scenario, `${path}.inline[${index}]`, diagnostics));
-  }
-  if (type === 'manage_effect' && isRecord(runnable.inline) && runnable.inline.subtype === 'add_effect') {
-    validateEffectReferences(runnable.inline.content, scenario, `${path}.inline.content`, diagnostics);
-  }
 }
 
 function scanScenario(scenario) {
