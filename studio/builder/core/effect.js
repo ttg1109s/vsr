@@ -6,6 +6,7 @@ import {
 } from './registry.js';
 import {
   EFFECT_CONTRACTS,
+  EFFECT_COMMON_WRAPPER_FIELDS,
   EFFECT_WRAPPER_FIELDS,
   getEffectContract,
   MANAGE_EFFECT_CONTRACT
@@ -579,12 +580,21 @@ export function validateRunnableList(list, options = {}) {
       add('EFF_TYPE_UNSUPPORTED', `Runnable type không được engine dispatch đăng ký: ${String(runnable.type)}.`, joinPath(runnablePath, 'type'));
       return;
     }
-    const allowed = new Set(EFFECT_WRAPPER_FIELDS[runnable.type] || ['type', 'skip', 'req']);
+    const allowed = new Set([
+      ...EFFECT_COMMON_WRAPPER_FIELDS,
+      ...(EFFECT_WRAPPER_FIELDS[runnable.type] || ['type', 'skip', 'req'])
+    ]);
     for (const key of Object.keys(runnable)) {
       if (!allowed.has(key)) add('EFF_UNKNOWN_FIELD', `Trường '${key}' không được wrapper/handler ${runnable.type} hỗ trợ.`, joinPath(runnablePath, key));
     }
     if (runnable.skip !== undefined && typeof runnable.skip !== 'boolean') {
       add('EFF_SKIP_TYPE', 'skip phải là boolean.', joinPath(runnablePath, 'skip'));
+    }
+    if (runnable.hide !== undefined && typeof runnable.hide !== 'boolean') {
+      add('EFF_HIDE_TYPE', 'hide phải là boolean.', joinPath(runnablePath, 'hide'));
+    }
+    if (runnable.hide === true && !(runnable.type === 'item' && runnable.subtype === 'add')) {
+      add('EFF_HIDE_UNUSED', 'hide chỉ có tác dụng với item.add; handler này không đọc trường hide.', joinPath(runnablePath, 'hide'), 'warning');
     }
     if (Object.hasOwn(runnable, 'req')) validateReq(runnable.req, joinPath(runnablePath, 'req'));
 
