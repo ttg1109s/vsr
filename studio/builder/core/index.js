@@ -40,6 +40,7 @@ export {
   createEffectReference,
   createInlineEffect,
   createRunnableList,
+  createEffectPayload,
   validateRunnableList
 } from './effect.js';
 
@@ -50,5 +51,6 @@ export {
   EFFECT_COMMON_WRAPPER_FIELDS,
   EFFECT_WRAPPER_FIELDS,
   MANAGE_EFFECT_CONTRACT,
-  EFFECT_RUNTIME_NOTES
+  EFFECT_RUNTIME_NOTES,
+  getEffectContract
 } from './effect-contracts.js';
