@@ -92,7 +92,45 @@ export function createEffectPayload(type, subtype, fields = {}) {
     }
   };
   base = { ...base, ...(skeletons[type]?.[subtype] || skeletons[type]?.['*'] || {}) };
-  return { ...base, ...fields };
+  const result = { ...base, ...fields };
+
+  // Reconcile defaults when a caller selects a conditional branch.
+  if (type === 'set' && subtype === 'state' &&
+      ['bool', 'str'].includes(result.dataType) && !Object.hasOwn(fields, 'operation')) {
+    delete result.operation;
+  }
+  if (type === 'set' && subtype === 'sprite' && !Object.hasOwn(fields, 'value')) {
+    result.value = {
+      state: '',
+      layer: 0,
+      position: [[null, null, null], []],
+      scale: 1,
+      rotate: 0,
+      transform: { scale: 1 }
+    }[result.property] ?? '';
+  }
+  if (type === 'characters' && subtype === 'edit_stats' && result.field === 'unknown') {
+    if (!Object.hasOwn(fields, 'mode')) result.mode = 'enable';
+    if (!Object.hasOwn(fields, 'value')) delete result.value;
+  }
+  if (type === 'characters' && subtype === 'moving') {
+    if (result.exec === 'set' && result.property === 'moveList' && !Object.hasOwn(fields, 'value')) result.value = [];
+    if (result.exec === 'set' && result.property === 'moving' && !Object.hasOwn(fields, 'value')) result.value = false;
+    if (['add', 'replace'].includes(result.exec) && result.property === 'moveList' && !Object.hasOwn(fields, 'value')) {
+      result.value = { scene_id: '', entryId: '' };
+    }
+    if (['remove', 'replace'].includes(result.exec) && !Object.hasOwn(fields, 'index')) result.index = [0];
+  }
+  if (type === 'cms') {
+    if (result.method === 'empty' && !Object.hasOwn(fields, 'value')) delete result.value;
+    else if (!Object.hasOwn(fields, 'value')) {
+      if (result.table === 'routers' && result.method === 'set') result.value = [];
+      if (result.table === 'characters' && result.column === 'relationship' && result.method === 'set') result.value = [];
+      if (result.table === 'characters' && result.column === 'met' && ['set', 'insert'].includes(result.method)) result.value = { id: '', count: 1 };
+      if (result.table === 'characters' && result.column === 'met' && ['add', 'remove'].includes(result.method)) result.value = '';
+    }
+  }
+  return result;
 }
 
 function validatePrimitive(value, expected, path, add) {
