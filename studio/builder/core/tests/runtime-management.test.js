@@ -109,3 +109,30 @@ test('runtime manage_effect resolves character_move hooks by stable moveEntryId'
     true
   );
 });
+
+
+test('runtime manage_effect resolves character, action and item scopes', async () => {
+  const characterEngine = createEngine({
+    characters: { hero: { effect: { leave: [{ type: 'notify', text: 'character' }] } } }
+  });
+  await manageEffect(characterEngine, {
+    space: 'character', in: 'leave', subtype: 'locked', target: 'hero', index: [0]
+  });
+  assert.equal(characterEngine.overrides.get('char_hero_leave')[0].skip, true);
+
+  const actionEngine = createEngine({
+    actions: { open: { effect: { enter: [{ type: 'notify', text: 'action' }] } } }
+  });
+  await manageEffect(actionEngine, {
+    space: 'action', in: 'enter', subtype: 'locked', target: 'open', index: [0]
+  }, { sceneId: 'scene1', routerId: 'main' });
+  assert.equal(actionEngine.overrides.get('scene1_main_open_enter')[0].skip, true);
+
+  const itemEngine = createEngine({
+    itemInfo: { key: { effect: { use: [{ type: 'notify', text: 'item' }] } } }
+  });
+  await manageEffect(itemEngine, {
+    space: 'item', in: 'use', subtype: 'locked', target: 'key', index: [0]
+  });
+  assert.equal(itemEngine.overrides.get('item_key_use')[0].skip, true);
+});
