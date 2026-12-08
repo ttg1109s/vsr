@@ -200,7 +200,7 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
     if (!exists) add('REF_TIMER_TARGET_MISSING', `timer.${runnable.subtype} target không tồn tại: '${target}'.`, `${path}.target`);
   }
   if (type === 'cms' && runnable.table === 'characters' && runnable.column === 'relationship') {
-    const pairs = ['add', 'insert'].includes(runnable.method) ? [runnable.value]
+    const pairs = ['add', 'insert', 'remove'].includes(runnable.method) && Array.isArray(runnable.value) ? [runnable.value]
       : runnable.method === 'set' && Array.isArray(runnable.value) ? runnable.value : [];
     pairs.forEach((pair, index) => {
       const characterId = Array.isArray(pair) ? pair[1] : undefined;
@@ -222,7 +222,7 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
   if (type === 'cms' && runnable.table === 'routers' && runnable.column === 'actions') {
     const ids = runnable.method === 'set' && Array.isArray(runnable.value)
       ? runnable.value
-      : ['add', 'insert'].includes(runnable.method) ? [runnable.value] : [];
+      : ['add', 'remove', 'insert'].includes(runnable.method) ? [runnable.value] : [];
     ids.forEach((id, index) => {
       if (typeof id === 'string' && !isDynamic(id) && !has(scenario.actions, id)) {
         add('REF_ACTION_MISSING', `CMS Router Action không tồn tại: '${id}'.`,
