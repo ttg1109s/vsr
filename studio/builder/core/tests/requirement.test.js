@@ -47,14 +47,14 @@ test('requires stats.field because LogicSystem.checkSingle reads it', () => {
   ));
 });
 
-test('reports set.sprite as a runtime capability gap without silently accepting it as implemented', () => {
+test('rejects set.sprite because it is neither schema-authorable nor runtime-retrievable', () => {
   const result = validateRequirementNode(createRequirementGroup('AND', [
     createRequirementCheck('set', {
       subtype: 'sprite', target: 'hero', property: 'visible', op: '==', value: true
     })
   ]));
-  assert.equal(result.valid, true);
-  assert.ok(result.diagnostics.some(item => item.code === 'REQ_SET_SPRITE_NO_RETRIEVER'));
+  assert.equal(result.valid, false);
+  assert.ok(result.diagnostics.some(item => item.code === 'REQ_SUBTYPE_UNSUPPORTED'));
 });
 
 test('detects missing and cyclic requirement templates', () => {
@@ -67,4 +67,17 @@ test('detects missing and cyclic requirement templates', () => {
   };
   const cyclic = validateRequirementNode(createRequirementReference('a'), { templates });
   assert.ok(cyclic.diagnostics.some(item => item.code === 'REQ_TEMPLATE_CYCLE'));
+});
+
+
+test('restricts item.hand to runtime-meaningful operations', () => {
+  const validHas = validateRequirementNode(createRequirementGroup('AND', [
+    createRequirementCheck('item', { subtype: 'hand', op: 'has', value: 'sword' })
+  ]));
+  assert.equal(validHas.valid, true);
+
+  const invalidNumeric = validateRequirementNode(createRequirementGroup('AND', [
+    createRequirementCheck('item', { subtype: 'hand', op: '>', value: 'sword' })
+  ]));
+  assert.ok(invalidNumeric.diagnostics.some(item => item.code === 'REQ_ITEM_OPERATOR'));
 });
