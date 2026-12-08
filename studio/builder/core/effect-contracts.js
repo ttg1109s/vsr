@@ -20,7 +20,7 @@ export const EFFECT_CONTRACTS = Object.freeze({
       exec: ['add_stats', 'remove_stats', 'adjust', 'set', 'full'],
       field: ['current', 'max']
     }),
-    add: f(['target'], ['notify', 'hide']),
+    add: f(['target'], ['hide']),
     remove: f(['target'], ['notify', 'hide']),
     hand_off: f(['target'], ['notify', 'hide']),
     hand_on: f(['target'], ['notify', 'hide']),
