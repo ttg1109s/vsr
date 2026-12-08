@@ -283,13 +283,6 @@ function scanScenario(scenario, includeStructure = true) {
     const inspect = (runnable, runnablePath) => {
       if (!isRecord(runnable)) return;
       if (Object.hasOwn(runnable, 'req')) {
-        if (includeStructure) {
-          const result = validateRequirementNode(runnable.req, {
-            templates: requirementTemplates,
-            path: `${runnablePath}.req`
-          });
-          diagnostics.push(...result.diagnostics);
-        }
         validateRequirementReferences(runnable.req, scenario,
           `${runnablePath}.req`, diagnostics, requirementTemplates);
       }
