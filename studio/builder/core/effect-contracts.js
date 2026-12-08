@@ -54,11 +54,11 @@ export const EFFECT_CONTRACTS = Object.freeze({
     out_faker: f([])
   }),
   characters: Object.freeze({
-    edit_stats: f(['target', 'property'], ['value', 'field', 'mode'], {
+    edit_stats: f(['target', 'property'], ['value', 'field', 'mode', 'notify'], {
       field: ['current', 'max', 'unknown'],
       mode: ['set', 'adjust', 'full', 'disable', 'enable']
     }),
-    mng_stats: f(['target', 'exec', 'value'], ['source', 'property'], {
+    mng_stats: f(['target', 'exec', 'value'], ['source', 'property', 'notify'], {
       exec: ['swap', 'copy_to', 'cut_to', 'delete', 'add']
     }),
     mng_items: f(['target', 'exec', 'source', 'value'], [], {
