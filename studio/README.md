@@ -147,3 +147,16 @@ Khi engine thêm/sửa Effect:
 4. Đối chiếu conditional schema trong `scenario.schema.json`.
 5. Cập nhật `effect-contracts.js`, validator và skeleton factory cùng một thay đổi.
 6. Bổ sung case kiểm thử cho cấu hình hợp lệ, thiếu key, sai kiểu, sai subtype và sai tổ hợp.
+
+## Kiểm thử Core
+
+Studio có package scope ESM riêng để không thay đổi module mode của engine:
+
+```bash
+cd studio
+npm test
+```
+
+Bộ test dùng `node:test` tích hợp sẵn, không cần cài dependency. Các nhóm test bao phủ expression tree, arity, template cycle, field contract của Effect, conditional keys, CMS payload shape, wrapper/inline boundary và static references của document.
+
+`validateAll()` là validator tĩnh dành cho Builder Core, không thay thế việc chạy toàn bộ JSON Schema validator hoặc khởi tạo engine để kiểm thử hành vi trong runtime.
