@@ -48,6 +48,8 @@ This is a first-pass audit, not a declaration of complete coverage. Findings bel
 | EF-08 | Effect / inline hide | Inline `effect_details` declares `hide`; runtime sends inline payload directly to `applyEffect`, and ItemStrategies consumes it for every item subtype. | Core originally rejected schema-valid inline item payloads. | **Fixed in Core:** allow/type-check `hide` on inline payloads and warn only when the handler does not consume it. |
 | EF-09 | Effect / manage_effect chat hook | Chat hook is parsed as `blockId:choiceId`; a string containing a colon but with an empty side resolves to an unusable hook. | Builder previously accepted a malformed hook. | **Fixed in Core:** require non-empty block and choice IDs; regression tests cover both empty-side cases. |
 | EF-10 | Effect / set.sprite.falling | Schema constrains nested environment collider and world fields (Vec3, radius, offsets, enabled, iteration counts). Core had partial nested validation. | Invalid nested values could pass Builder validation and fail later at scenario schema validation/runtime. | **Improved in Core:** added ID, offset, enabled, world offset and iteration validation plus nested regression tests. Full JSON Schema parity still requires running the canonical Ajv validator. |
+| EF-11 | Effect / manage_effect references | Runtime management resolves chat hooks through chat block + choice IDs, and character_move hooks through a stable Move Entry ID. Core originally checked only the outer chat/character target. | Nonexistent nested IDs silently resolve to an empty list and the management operation has no effect. | **Fixed in Core:** static reference validation now checks chat block/choice and character_move entry IDs. Regression test added. |
+| EF-12 | Effect / CMS met count | Runtime parses met count with `parseInt(String(count), 10)`. Core previously accepted booleans via `Number(true)`, which runtime cannot parse. | Builder could accept a value that runtime silently ignores. | **Fixed in Core:** count validation now follows the runtime parser; regression tests cover boolean rejection and numeric-string acceptance. |
 
 ## Requirement runtime behavior notes
 
@@ -73,7 +75,7 @@ This is a first-pass audit, not a declaration of complete coverage. Findings bel
 - Dispatch inventories: extracted from schema and runtime.
 - Per-subtype field-level comparison: in progress.
 - Requirement conditional equivalence: RQ-01 and RQ-04/RQ-05 corrected in Core; RQ-02 and RQ-03 corrected in the branch schema.
-- Effect conditional equivalence: EF-01, EF-07, EF-08 and EF-09 corrected in Core; EF-02 and EF-06 corrected in the branch schema; EF-10 improved in Core. EF-03 remains adapter-dependent and EF-04 needs exhaustive branch tests.
+- Effect conditional equivalence: EF-01, EF-07, EF-08, EF-09, EF-11 and EF-12 corrected in Core; EF-02 and EF-06 corrected in the branch schema; EF-10 improved in Core. EF-03 remains adapter-dependent and EF-04 needs exhaustive branch tests.
 - Scenario fixture replay: not yet performed. The repository tree currently exposes no obvious checked-in scenario fixture JSON files.
 - Automated structural parity tests now cover Requirement fields, item.hand conditionals, set.sprite.transform, characters.edit_stats wrapper/inline parity, unavailable set.sprite Requirement subtype, and vfx.control. They are structural checks, not a substitute for the canonical Ajv validator.
 
