@@ -59,3 +59,11 @@ test('requirement set subtype does not advertise unavailable set.sprite', () => 
   const set = findIf(schema.definitions.requirement_check.allOf, { type: 'set' });
   assert.equal(set.then.properties.subtype.enum.includes('sprite'), false);
 });
+
+
+test('vfx-specific control enum excludes resume despite the shared control enum', () => {
+  const vfx = findIf(schema.definitions.runnable_wrapper.allOf, { type: 'vfx' });
+  const controlRule = vfx.then.allOf.find(rule => rule.properties?.control?.enum);
+  assert.ok(controlRule);
+  assert.deepEqual(controlRule.properties.control.enum, ['start', 'stop', 'repeat', 'play', 'pause']);
+});
