@@ -7,9 +7,9 @@ export const REQUIREMENT_CAPABILITIES = Object.freeze({
   item: Object.freeze(['inventory', 'hand', 'usage']),
   state: Object.freeze([]),
   stats: Object.freeze(['characters', 'item']),
-  // LogicSystem.checkSingle accepts sprite here, but ObjectRetrievers has no
-  // sprite getter for set; the validator reports this as a runtime gap.
-  set: Object.freeze(['scene', 'router', 'action', 'characters', 'chat', 'chat_choice', 'automation', 'sprite']),
+  // set.sprite is not a usable requirement: the schema excludes it and
+  // ObjectRetrievers has no sprite getter. Keep it out of Builder capabilities.
+  set: Object.freeze(['scene', 'router', 'action', 'characters', 'chat', 'chat_choice', 'automation']),
   relationship: Object.freeze([]),
   action_count: Object.freeze([]),
   sprite: Object.freeze(['sprite']),
