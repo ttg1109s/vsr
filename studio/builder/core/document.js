@@ -197,7 +197,7 @@ function scanScenario(scenario) {
     if (!isRecord(value)) return;
     for (const [key, child] of Object.entries(value)) {
       if (path === ' = path === '$' ? key : `${path}.${key}`;
-      if (key === 'req' && isRecord(child)) {
+      if (key === 'req') {
         const result = validateRequirementNode(child, { templates, path: childPath });
         diagnostics.push(...result.diagnostics);
         validateRequirementReferences(child, scenario, childPath, diagnostics, templates);
