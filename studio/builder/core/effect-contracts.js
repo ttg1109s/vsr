@@ -41,7 +41,7 @@ export const EFFECT_CONTRACTS = Object.freeze({
     sprite: f(['target', 'property', 'value'], [
       'motion', 'duration', 'easing', 'falling', 'impact', 'impact_physic'
     ], {
-      property: ['state', 'layer', 'position', 'scale', 'rotate'],
+      property: ['state', 'layer', 'position', 'scale', 'rotate', 'transform'],
       easing: ['linear', 'ease_in', 'ease_out', 'ease_in_out', 'sin_in', 'sin_out', 'sin_in_out', 'step']
     })
   }),
