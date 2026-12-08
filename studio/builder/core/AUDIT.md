@@ -77,6 +77,6 @@ This is a first-pass audit, not a declaration of complete coverage. Findings bel
 - Requirement conditional equivalence: RQ-01 and RQ-04/RQ-05 corrected in Core; RQ-02 and RQ-03 corrected in the branch schema.
 - Effect conditional equivalence: EF-01, EF-07, EF-08, EF-09, EF-11 and EF-12 corrected in Core; EF-02 and EF-06 corrected in the branch schema; EF-10 improved in Core. EF-03 remains adapter-dependent and EF-04 needs exhaustive branch tests.
 - Scenario fixture replay: not yet performed. The repository tree currently exposes no obvious checked-in scenario fixture JSON files.
-- Automated structural parity tests now cover Requirement fields, item.hand conditionals, set.sprite.transform, characters.edit_stats wrapper/inline parity, unavailable set.sprite Requirement subtype, and vfx.control. They are structural checks, not a substitute for the canonical Ajv validator.
+- Automated structural parity tests cover Requirement fields, item.hand conditionals, set.sprite.transform, characters.edit_stats wrapper/inline parity, unavailable set.sprite Requirement subtype, and vfx.control. The latest CI run passed **36/36 tests**: [run 48085470131](https://github.com/ttg1109s/vsr/actions/runs/48085470131). These are structural checks, not a substitute for the canonical Ajv validator.
 
 Schema changes are currently isolated on `studio/builder-core`; they have not been merged into `main`. Do not mark Effect/Requirement complete until the full canonical Ajv validation, every conditional branch, and runtime scenario replay have passed.
