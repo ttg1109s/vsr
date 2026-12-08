@@ -276,6 +276,24 @@ function validatePayload(payload, path, add, options = {}) {
       if (Object.hasOwn(payload, 'mode')) add('EFF_SET_ACTION_COUNT_MODE', 'set/action_count không hỗ trợ mode.', joinPath(path, 'mode'));
     }
     if (payload.subtype === 'sprite') {
+      const value = payload.value;
+      if (payload.property === 'state') validatePrimitive(value, 'string', joinPath(path, 'value'), add);
+      if (payload.property === 'layer' || payload.property === 'rotate') validatePrimitive(value, 'number', joinPath(path, 'value'), add);
+      if (payload.property === 'scale' && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) {
+        add('EFF_SPRITE_SCALE', 'set/sprite scale yêu cầu số hữu hạn lớn hơn 0.', joinPath(path, 'value'));
+      }
+      if (payload.property === 'transform') {
+        if (!isRecord(value) || Object.keys(value).length === 0 || Object.keys(value).some(key => !['scale', 'rotate'].includes(key))) {
+          add('EFF_SPRITE_TRANSFORM', 'set/sprite transform yêu cầu object không rỗng chỉ gồm scale và/hoặc rotate.', joinPath(path, 'value'));
+        } else {
+          if (value.scale !== undefined && (typeof value.scale !== 'number' || !Number.isFinite(value.scale) || value.scale <= 0)) add('EFF_SPRITE_TRANSFORM_SCALE', 'transform.scale phải là số hữu hạn lớn hơn 0.', joinPath(path, 'value.scale'));
+          if (value.rotate !== undefined && (typeof value.rotate !== 'number' || !Number.isFinite(value.rotate))) add('EFF_SPRITE_TRANSFORM_ROTATE', 'transform.rotate phải là số hữu hạn.', joinPath(path, 'value.rotate'));
+        }
+      }
+      if (payload.property === 'position' && !isResolver(value) &&
+          (!Array.isArray(value) || value.length !== 2 || !Array.isArray(value[0]) || !Array.isArray(value[1]))) {
+        add('EFF_SPRITE_POSITION', 'set/sprite position yêu cầu tuple [location, transform] hoặc resolver expression.', joinPath(path, 'value'));
+      }
       if (payload.property === 'position') {
         for (const key of ['motion', 'duration', 'easing', 'falling', 'impact', 'impact_physic']) {
           if (payload[key] === undefined) continue;
@@ -292,7 +310,13 @@ function validatePayload(payload, path, add, options = {}) {
   }
 
   if (payload.type === 'item' && payload.subtype === 'stats') {
-    if (payload.field === 'max' && (payload.exec || 'adjust') === 'full') {
+    const exec = payload.exec || 'adjust';
+    if (exec === 'add_stats' && payload.value !== undefined && !isResolver(payload.value) &&
+        typeof payload.value !== 'string' && typeof payload.value !== 'number') {
+      add('EFF_ITEM_STATS_ADD_VALUE', 'item.stats exec=add_stats nhận chuỗi current:max:label:color hoặc số.', joinPath(path, 'value'));
+    }
+    if (['adjust', 'set'].includes(exec) && payload.value !== undefined) validatePrimitive(payload.value, 'number', joinPath(path, 'value'), add);
+    if (payload.field === 'max' && exec === 'full') {
       add('EFF_ITEM_STATS_COMBINATION', 'item.stats không hỗ trợ exec=full khi field=max.', joinPath(path, 'exec'));
     }
   }
@@ -305,13 +329,14 @@ function validatePayload(payload, path, add, options = {}) {
         if (Object.hasOwn(payload, 'value')) add('EFF_CHARACTER_UNKNOWN_VALUE', 'field=unknown không sử dụng value.', joinPath(path, 'value'), 'warning');
       } else {
         if (payload.value === undefined) add('EFF_FIELD_REQUIRED', 'characters.edit_stats cần value khi field=current|max.', joinPath(path, 'value'));
+        if (payload.value !== undefined) validatePrimitive(payload.value, 'number', joinPath(path, 'value'), add);
         if (payload.mode !== undefined && !['set', 'adjust', 'full'].includes(payload.mode)) add('EFF_CHARACTER_STATS_MODE', 'mode phải là set|adjust|full.', joinPath(path, 'mode'));
         if (field === 'max' && payload.mode === 'full') add('EFF_CHARACTER_STATS_COMBINATION', 'field=max không hỗ trợ mode=full.', joinPath(path, 'mode'));
       }
     }
-    if (payload.subtype === 'mng_stats' && payload.exec === 'add' &&
-        (!Object.hasOwn(payload, 'property') || !Object.hasOwn(payload, 'value'))) {
-      add('EFF_CHARACTER_MNG_STATS_ADD', 'mng_stats exec=add yêu cầu property và value.', path);
+    if (payload.subtype === 'mng_stats') {
+      if (payload.exec === 'add' && !Object.hasOwn(payload, 'property')) add('EFF_FIELD_REQUIRED', 'mng_stats exec=add yêu cầu property.', joinPath(path, 'property'));
+      if (payload.value !== undefined && !isResolver(payload.value) && typeof payload.value !== 'string') add('EFF_CHARACTER_MNG_STATS_VALUE', 'mng_stats value phải là Stat ID hoặc chuỗi resolver.', joinPath(path, 'value'));
     }
     if (payload.subtype === 'moving') {
       if (['add', 'remove', 'replace'].includes(payload.exec) && payload.property !== 'moveList') {
@@ -336,6 +361,26 @@ function validatePayload(payload, path, add, options = {}) {
     if (payload.id !== undefined && typeof payload.id !== 'string') add('EFF_FIELD_TYPE', 'cms.id phải là string.', joinPath(path, 'id'));
     if (payload.method !== 'empty' && payload.value === undefined) {
       add('EFF_FIELD_REQUIRED', 'CMS method khác empty yêu cầu value.', joinPath(path, 'value'));
+    }
+    if (payload.method !== 'empty' && payload.value !== undefined && !isResolver(payload.value)) {
+      const value = payload.value;
+      if (payload.table === 'routers') {
+        if (payload.method === 'set' && (!Array.isArray(value) || !value.every(item => typeof item === 'string'))) add('EFF_CMS_VALUE', 'cms.routers.actions set yêu cầu array Action ID string.', joinPath(path, 'value'));
+        if (['add', 'remove', 'insert'].includes(payload.method) && typeof value !== 'string') add('EFF_CMS_VALUE', `cms.routers.actions ${payload.method} yêu cầu Action ID string.`, joinPath(path, 'value'));
+      } else if (payload.column === 'relationship') {
+        const pair = item => Array.isArray(item) && item.length === 2 && item.every(part => typeof part === 'string');
+        if (['add', 'insert'].includes(payload.method) && !pair(value)) add('EFF_CMS_VALUE', `cms.characters.relationship ${payload.method} yêu cầu [tag, characterId].`, joinPath(path, 'value'));
+        if (payload.method === 'remove' && typeof value !== 'string' && !pair(value)) add('EFF_CMS_VALUE', 'cms.characters.relationship remove yêu cầu tag hoặc [tag, characterId].', joinPath(path, 'value'));
+        if (payload.method === 'set' && (!Array.isArray(value) || !value.every(pair))) add('EFF_CMS_VALUE', 'cms.characters.relationship set yêu cầu array các cặp [tag, characterId].', joinPath(path, 'value'));
+      } else if (payload.column === 'met') {
+        if (['add', 'remove'].includes(payload.method) && typeof value !== 'string') add('EFF_CMS_VALUE', `cms.characters.met ${payload.method} yêu cầu Character ID string.`, joinPath(path, 'value'));
+        if (['set', 'insert'].includes(payload.method) &&
+            !(typeof value === 'string' || (isRecord(value) && typeof value.id === 'string' &&
+              (value.count === undefined || Number.isFinite(Number(value.count)))))) {
+          add('EFF_CMS_VALUE', 'cms.characters.met set/insert yêu cầu ID hoặc object {id, count?}.', joinPath(path, 'value'));
+        }
+        if (payload.method === 'insert' && Array.isArray(payload.index)) add('EFF_CMS_MET_INDEX', 'cms.characters.met insert chỉ nhận một index số nguyên, không nhận array.', joinPath(path, 'index'));
+      }
     }
     if (payload.method === 'empty' && Object.hasOwn(payload, 'value')) {
       add('EFF_CMS_EMPTY_VALUE', 'method=empty không cần value.', joinPath(path, 'value'), 'warning');
