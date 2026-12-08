@@ -145,6 +145,7 @@ export function validateRequirementNode(node, options = {}) {
           if (!Object.hasOwn(check, key)) add('REQ_FIELD_REQUIRED', `stats yêu cầu '${key}' theo LogicSystem.checkSingle.`, joinPath(checkPath, key));
         }
         if (check.field !== undefined && !['current', 'max'].includes(check.field)) add('REQ_STATS_FIELD', 'stats.field chỉ nhận current hoặc max.', joinPath(checkPath, 'field'));
+        if (!['==', '!=', '>', '>=', '<', '<='].includes(check.op)) add('REQ_STATS_OPERATOR', 'stats chỉ hỗ trợ toán tử so sánh số.', joinPath(checkPath, 'op'));
         checkValueType(check.value, 'number', joinPath(checkPath, 'value'), add);
         break;
       }
@@ -183,6 +184,7 @@ export function validateRequirementNode(node, options = {}) {
           if (!['==', '!='].includes(check.op)) add('REQ_SPRITE_STATE_OPERATOR', 'sprite.state chỉ hỗ trợ == hoặc !=.', joinPath(checkPath, 'op'));
           checkValueType(check.value, 'string', joinPath(checkPath, 'value'), add);
         } else if (check.property === 'layer') {
+          if (!['==', '!=', '>', '>=', '<', '<='].includes(check.op)) add('REQ_SPRITE_NUMERIC_OPERATOR', 'sprite.layer chỉ hỗ trợ toán tử so sánh số.', joinPath(checkPath, 'op'));
           if (Object.hasOwn(check, 'field')) add('REQ_SPRITE_FIELD_UNUSED', 'sprite.layer không được có field.', joinPath(checkPath, 'field'));
           checkValueType(check.value, 'number', joinPath(checkPath, 'value'), add);
         }
@@ -193,6 +195,7 @@ export function validateRequirementNode(node, options = {}) {
         if (!['target', 'physics'].includes(check.property)) add('REQ_IMPACT_PROPERTY', 'impact.property chỉ nhận target hoặc physics.', joinPath(checkPath, 'property'));
         if (check.property === 'target') checkValueType(check.value, 'string', joinPath(checkPath, 'value'), add);
         if (check.property === 'physics') checkValueType(check.value, 'boolean', joinPath(checkPath, 'value'), add);
+        if (['target', 'physics'].includes(check.property) && !['==', '!='].includes(check.op)) add('REQ_IMPACT_OPERATOR', 'impact chỉ hỗ trợ == hoặc !=.', joinPath(checkPath, 'op'));
         break;
       }
     }
