@@ -38,12 +38,10 @@ test('enforces NOT and null expression arity', () => {
 });
 
 test('requires stats.field because LogicSystem.checkSingle reads it', () => {
-  const result = validateRequirementNode(createRequirementGroup('AND', [
-    createRequirementCheck('stats', {
-      subtype: 'characters', target: 'player', property: 'health',
-      op: '>', value: 0
-    })
-  ]));
+  const result = validateRequirementNode(createRequirementGroup('AND', [{
+    type: 'stats', subtype: 'characters', target: 'player', property: 'health',
+    op: '>', value: 0
+  }]));
   assert.ok(result.diagnostics.some(item =>
     item.code === 'REQ_FIELD_REQUIRED' && item.path.endsWith('.field')
   ));
