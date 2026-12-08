@@ -205,3 +205,14 @@ test('validates nested falling environment and world schema constraints', () => 
   }]);
   assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
 });
+
+
+test('keeps vfx resume valid for wrappers but invalid for inline effect_details', () => {
+  const wrapper = validate([{ type: 'vfx', subtype: 'media', control: 'resume' }]);
+  assert.equal(wrapper.valid, true, JSON.stringify(wrapper.diagnostics));
+
+  const inline = validate([{
+    type: 'effect', inline: { type: 'vfx', subtype: 'media', control: 'resume' }
+  }]);
+  assert.ok(inline.diagnostics.some(item => item.code === 'EFF_VFX_INLINE_CONTROL'));
+});
