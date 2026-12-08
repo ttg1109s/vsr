@@ -244,7 +244,9 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
     }
     if (cfg.space === 'chat' && typeof cfg.target === 'string' && !isDynamic(cfg.target) &&
         typeof cfg.in === 'string' && cfg.in.includes(':') && has(scenario.chat, cfg.target)) {
-      const [blockId, choiceId] = cfg.in.split(':', 2);
+      const separator = cfg.in.indexOf(':');
+      const blockId = cfg.in.slice(0, separator);
+      const choiceId = cfg.in.slice(separator + 1);
       const chat = scenario.chat[cfg.target];
       const block = chat?.block?.[blockId];
       if (!block) {
@@ -259,7 +261,7 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
     if (cfg.space === 'character_move' && typeof cfg.target === 'string' && !isDynamic(cfg.target) &&
         typeof cfg.moveEntryId === 'string' && has(scenario.characters, cfg.target)) {
       const moveList = scenario.characters[cfg.target]?.moveList;
-      if (Array.isArray(moveList) && !moveList.some(entry => entry?.entryId === cfg.moveEntryId)) {
+      if (!Array.isArray(moveList) || !moveList.some(entry => entry?.entryId === cfg.moveEntryId)) {
         add('REF_MOVE_ENTRY_MISSING', `Move Entry không tồn tại: '${cfg.moveEntryId}'.`, `${path}.inline.moveEntryId`);
       }
     }
