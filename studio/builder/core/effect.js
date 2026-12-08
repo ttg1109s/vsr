@@ -42,6 +42,10 @@ export function createRunnableList(items = []) {
  * them until the author supplies real values.
  */
 export function createEffectPayload(type, subtype, fields = {}) {
+  if (type === 'skip_all') return { type, ...fields };
+  if (type === 'manage_effect') {
+    return { type, inline: { space: 'router', in: 'enter', subtype: 'locked', target: '', index: [0] }, ...fields };
+  }
   const contract = getEffectContract(type, subtype);
   if (!contract) throw new RangeError(`Unsupported effect contract: ${type}.${String(subtype)}`);
 
@@ -87,11 +91,7 @@ export function createEffectPayload(type, subtype, fields = {}) {
       cooldown: { target: '', control: 'pause' }
     }
   };
-  if (type === 'manage_effect') {
-    base = { type, inline: { space: 'router', in: 'enter', subtype: 'locked', target: '', index: [0] } };
-  } else {
-    base = { ...base, ...(skeletons[type]?.[subtype] || skeletons[type]?.['*'] || {}) };
-  }
+  base = { ...base, ...(skeletons[type]?.[subtype] || skeletons[type]?.['*'] || {}) };
   return { ...base, ...fields };
 }
 
