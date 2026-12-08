@@ -85,9 +85,9 @@ test('canonical schema enforces manage_effect conditional branches', () => {
   const invalidCases = [
     [{ space: 'router', in: 'not-a-hook', subtype: 'locked', target: 'main', index: [0] }, '/inline/in'],
     [{ space: 'chat', in: 'block-without-choice', subtype: 'locked', target: 'chat_1', index: [0] }, '/inline/in'],
-    [{ space: 'character_move', in: 'enter', subtype: 'locked', target: 'npc', index: [0] }, '/inline/moveEntryId'],
-    [{ space: 'router', in: 'enter', subtype: 'locked', target: 'main' }, '/inline/index'],
-    [{ space: 'router', in: 'enter', subtype: 'add_effect', target: 'main' }, '/inline/content']
+    [{ space: 'character_move', in: 'enter', subtype: 'locked', target: 'npc', index: [0] }, 'moveEntryId'],
+    [{ space: 'router', in: 'enter', subtype: 'locked', target: 'main' }, 'index'],
+    [{ space: 'router', in: 'enter', subtype: 'add_effect', target: 'main' }, 'content']
   ];
 
   for (const [inline, expectedPath] of invalidCases) {
