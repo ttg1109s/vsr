@@ -492,12 +492,13 @@ function validatePayload(payload, path, add, options = {}) {
           });
         }
       }
-      if (payload.exec === 'add' && isRecord(payload.value) &&
-          (!isNonEmptyString(payload.value.scene_id) || !isNonEmptyString(payload.value.entryId) || !/^[A-Za-z0-9.-]+$/.test(payload.value.entryId))) {
-        add('EFF_CHARACTER_MOVE_ENTRY', 'moving.add yêu cầu một Move entry hợp lệ.', joinPath(path, 'value'));
+      if (payload.exec === 'add' && (!isRecord(payload.value) ||
+          !isNonEmptyString(payload.value.scene_id) || !isNonEmptyString(payload.value.entryId) ||
+          !/^[A-Za-z0-9.-]+$/.test(payload.value.entryId))) {
+        add('EFF_CHARACTER_MOVE_ENTRY', 'moving.add yêu cầu một Move entry object có scene_id và entryId hợp lệ.', joinPath(path, 'value'));
       }
-      if (payload.exec === 'replace' && isRecord(payload.value) && !isNonEmptyString(payload.value.scene_id)) {
-        add('EFF_CHARACTER_MOVE_ENTRY', 'moving.replace yêu cầu value.scene_id.', joinPath(path, 'value.scene_id'));
+      if (payload.exec === 'replace' && (!isRecord(payload.value) || !isNonEmptyString(payload.value.scene_id))) {
+        add('EFF_CHARACTER_MOVE_ENTRY', 'moving.replace yêu cầu value là object có scene_id.', joinPath(path, 'value'));
       }
     }
   }
