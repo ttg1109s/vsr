@@ -31,6 +31,7 @@ export const REQUIREMENT_CONTRACTS = Object.freeze({
     required: ['subtype', 'target', 'property', 'field', 'op', 'value'],
     subtypes: ['characters', 'item'],
     fields: ['current', 'max'],
+    operators: ['==', '!=', '>', '>=', '<', '<='],
     value: 'number'
   }),
   set: Object.freeze({
@@ -54,11 +55,17 @@ export const REQUIREMENT_CONTRACTS = Object.freeze({
     subtypes: ['sprite'],
     properties: ['state', 'layer', 'position'],
     positionFields: ['x', 'y', 'z', 'r', 's'],
+    operatorsByProperty: {
+      state: ['==', '!='],
+      layer: ['==', '!=', '>', '>=', '<', '<='],
+      position: ['==', '!=', '>', '>=', '<', '<=']
+    },
     value: 'property-dependent'
   }),
   impact: Object.freeze({
     required: ['target', 'property', 'op', 'value'],
     properties: ['target', 'physics'],
+    operatorsByProperty: { target: ['==', '!='], physics: ['==', '!='] },
     value: 'string-for-target-boolean-for-physics'
   })
 });
