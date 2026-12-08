@@ -228,3 +228,43 @@ test('validates CMS met count using the runtime parser semantics', () => {
   }]);
   assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
 });
+
+
+test('covers manage_effect subtype and space-specific conditional branches', () => {
+  const cases = [
+    [{ space: 'router', in: 'enter', subtype: 'locked', target: 'r' }, 'EFF_FIELD_REQUIRED'],
+    [{ space: 'router', in: 'enter', subtype: 'locked', target: 'r', index: 0 }, 'EFF_MANAGE_INDEX_ARRAY'],
+    [{ space: 'router', in: 'bad-hook', subtype: 'locked', target: 'r', index: [0] }, 'EFF_MANAGE_HOOK'],
+    [{ space: 'item', in: 'bad-hook', subtype: 'locked', target: 'potion', index: [0] }, 'EFF_MANAGE_HOOK'],
+    [{ space: 'character_move', in: 'bad-hook', subtype: 'locked', target: 'npc', moveEntryId: 'bad id', index: [0] }, 'EFF_MANAGE_HOOK'],
+    [{ space: 'character_move', in: 'enter', subtype: 'locked', target: 'npc', moveEntryId: 'bad id', index: [0] }, 'EFF_MOVE_ENTRY_ID'],
+    [{ space: 'router', in: 'enter', subtype: 'add_effect', target: 'r' }, 'EFF_MANAGE_CONTENT'],
+    [{ space: 'router', in: 'enter', subtype: 'locked', target: 'r', index: [0], content: { type: 'notify', text: 'unused' } }, 'EFF_MANAGE_CONTENT_UNUSED']
+  ];
+
+  for (const [inline, expectedCode] of cases) {
+    const result = validate([{ type: 'manage_effect', inline }]);
+    assert.ok(
+      result.diagnostics.some(item => item.code === expectedCode),
+      expectedCode + ': ' + JSON.stringify(inline) + ' -> ' + JSON.stringify(result.diagnostics)
+    );
+  }
+
+  const addEffect = validate([{
+    type: 'manage_effect',
+    inline: {
+      space: 'router', in: 'enter', subtype: 'add_effect', target: 'r',
+      content: { type: 'notify', text: 'added' }
+    }
+  }]);
+  assert.equal(addEffect.valid, true, JSON.stringify(addEffect.diagnostics));
+
+  const moveHook = validate([{
+    type: 'manage_effect',
+    inline: {
+      space: 'character_move', in: 'enter', subtype: 'locked',
+      target: 'npc', moveEntryId: 'move-1', index: [0]
+    }
+  }]);
+  assert.equal(moveHook.valid, true, JSON.stringify(moveHook.diagnostics));
+});
