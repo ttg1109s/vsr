@@ -86,3 +86,46 @@ test('validateReferences checks manage_effect chat choices and character move en
   assert.ok(codes.includes('REF_MANAGE_CHAT_CHOICE_MISSING'));
   assert.ok(codes.includes('REF_MOVE_ENTRY_MISSING'));
 });
+
+
+test('validateReferences rejects character_move hooks when the character has no moveList', () => {
+  const doc = createStudioDocument({
+    actions: {
+      open: {
+        effect: [{
+          type: 'manage_effect',
+          inline: { space: 'character_move', in: 'enter', subtype: 'locked', target: 'hero', moveEntryId: 'walk', index: [0] }
+        }]
+      }
+    },
+    characters: { hero: {} },
+    scenes: { entry: { routers: { main: { actions: ['open'] } } } },
+    templates: { requirements: {}, effects: {} }
+  });
+  assert.ok(doc.validateReferences().diagnostics.some(item => item.code === 'REF_MOVE_ENTRY_MISSING'));
+});
+
+test('validateReferences parses the full chat choice ID after the first separator', () => {
+  const doc = createStudioDocument({
+    actions: {
+      open: {
+        effect: [{
+          type: 'manage_effect',
+          inline: { space: 'chat', in: 'block1:choice:variant', subtype: 'locked', target: 'chat1', index: [0] }
+        }]
+      }
+    },
+    chat: {
+      chat1: {
+        block: { block1: { choice_id: 'group1' } },
+        choice: { group1: [{ id: 'choice:variant', effect: [] }] }
+      }
+    },
+    scenes: { entry: { routers: { main: { actions: ['open'] } } },
+    templates: { requirements: {}, effects: {} }
+  });
+  assert.equal(
+    doc.validateReferences().diagnostics.some(item => item.code === 'REF_MANAGE_CHAT_CHOICE_MISSING'),
+    false
+  );
+});
