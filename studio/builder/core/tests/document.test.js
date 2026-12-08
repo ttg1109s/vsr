@@ -59,3 +59,30 @@ test('validateAll reports missing action and global state references', () => {
   assert.ok(codes.includes('REF_EFFECT_TARGET_MISSING'));
   assert.ok(codes.includes('REF_ACTION_MISSING'));
 });
+
+
+test('validateReferences checks manage_effect chat choices and character move entries', () => {
+  const doc = createStudioDocument({
+    actions: {
+      open: {
+        effect: [
+          { type: 'manage_effect', inline: { space: 'chat', in: 'block1:missing', subtype: 'locked', target: 'chat1', index: [0] } },
+          { type: 'manage_effect', inline: { space: 'character_move', in: 'enter', subtype: 'locked', target: 'hero', moveEntryId: 'missing', index: [0] } }
+        ]
+      }
+    },
+    chat: {
+      chat1: {
+        block: { block1: { choice_id: 'group1' } },
+        choice: { group1: [{ id: 'choice1', effect: [] }] }
+      }
+    },
+    characters: { hero: { moveList: [{ scene_id: 'entry', entryId: 'walk' }] } },
+    scenes: { entry: { routers: { main: { actions: ['open'], sprites: [] } } } },
+    sprite: {}, itemInfo: {}, globalStates: {},
+    templates: { requirements: {}, effects: {} }
+  });
+  const codes = doc.validateReferences().diagnostics.map(item => item.code);
+  assert.ok(codes.includes('REF_MANAGE_CHAT_CHOICE_MISSING'));
+  assert.ok(codes.includes('REF_MOVE_ENTRY_MISSING'));
+});
