@@ -62,8 +62,12 @@ test('requirement set subtype does not advertise unavailable set.sprite', () => 
 
 
 test('vfx-specific control enum excludes resume despite the shared control enum', () => {
-  const vfx = findIf(schema.definitions.runnable_wrapper.allOf, { type: 'vfx' });
-  const controlRule = vfx.then.allOf.find(rule => rule.properties?.control?.enum);
-  assert.ok(controlRule);
-  assert.deepEqual(controlRule.properties.control.enum, ['start', 'stop', 'repeat', 'play', 'pause']);
+  for (const definition of [schema.definitions.runnable_wrapper, schema.definitions.effect_details]) {
+    const controlRule = definition.allOf.find(rule =>
+      rule.if?.properties?.type?.const === 'vfx' &&
+      rule.then?.properties?.control?.enum
+    );
+    assert.ok(controlRule);
+    assert.deepEqual(controlRule.then.properties.control.enum, ['start', 'stop', 'repeat', 'play', 'pause']);
+  }
 });
