@@ -66,3 +66,35 @@ test('canonical normalizer applies schema defaults and returns a valid scenario'
   assert.equal(normalized.config.fakerMode, 'soul');
   assert.deepEqual(validateScenario(normalized), []);
 });
+
+
+test('canonical schema enforces manage_effect conditional branches', () => {
+  const withEffect = inline => {
+    const scenario = minimalScenario();
+    scenario.scenes.start.routers.main.loop = {
+      enter: [{ type: 'manage_effect', inline }]
+    };
+    return scenario;
+  };
+
+  const valid = validateScenario(withEffect({
+    space: 'router', in: 'enter', subtype: 'locked', target: 'main', index: [0]
+  }));
+  assert.deepEqual(valid, []);
+
+  const invalidCases = [
+    [{ space: 'router', in: 'not-a-hook', subtype: 'locked', target: 'main', index: [0] }, '/inline/in'],
+    [{ space: 'chat', in: 'block-without-choice', subtype: 'locked', target: 'chat_1', index: [0] }, '/inline/in'],
+    [{ space: 'character_move', in: 'enter', subtype: 'locked', target: 'npc', index: [0] }, '/inline/moveEntryId'],
+    [{ space: 'router', in: 'enter', subtype: 'locked', target: 'main' }, '/inline/index'],
+    [{ space: 'router', in: 'enter', subtype: 'add_effect', target: 'main' }, '/inline/content']
+  ];
+
+  for (const [inline, expectedPath] of invalidCases) {
+    const errors = validateScenario(withEffect(inline));
+    assert.ok(
+      errors.some(error => error.includes(expectedPath)),
+      expectedPath + ': ' + JSON.stringify(errors)
+    );
+  }
+});
