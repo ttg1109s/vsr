@@ -541,7 +541,7 @@ function validatePayload(payload, path, add, options = {}) {
         if (['add', 'remove'].includes(payload.method) && (typeof value !== 'string' || value.trim() === '')) add('EFF_CMS_VALUE', `cms.characters.met ${payload.method} yêu cầu Character ID string không rỗng.`, joinPath(path, 'value'));
         if (['set', 'insert'].includes(payload.method) &&
             !((typeof value === 'string' && value.trim() !== '') || (isRecord(value) && typeof value.id === 'string' && value.id.trim() !== '' &&
-              (value.count === undefined || Number.isFinite(Number(value.count)))))) {
+              (value.count === undefined || Number.isFinite(Number.parseInt(String(value.count), 10)))))) {
           add('EFF_CMS_VALUE', 'cms.characters.met set/insert yêu cầu ID hoặc object {id, count?}.', joinPath(path, 'value'));
         }
         if (payload.method === 'insert' && Array.isArray(payload.index)) add('EFF_CMS_MET_INDEX', 'cms.characters.met insert chỉ nhận một index số nguyên, không nhận array.', joinPath(path, 'index'));
