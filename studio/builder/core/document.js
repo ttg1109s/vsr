@@ -15,8 +15,9 @@ export function createStudioDocument(scenario) {
     toJSON: () => cloneJson(data),
     get: path => {
       if (path === '' || path === '$') return cloneJson(data);
-      return path.replace(/^\$\.?/, '').split('.').filter(Boolean)
-        .reduce((value, key) => value?.[key], data);
+      const value = path.replace(/^\$\.?/, '').split('.').filter(Boolean)
+        .reduce((current, key) => current?.[key], data);
+      return value === undefined ? undefined : cloneJson(value);
     },
     validateRequirement: (node, options = {}) => validateRequirementNode(node, {
       templates: data.templates?.requirements || {},
