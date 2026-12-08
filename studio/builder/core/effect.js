@@ -5,6 +5,7 @@ import {
   EFFECT_PAYLOAD_TYPES
 } from './registry.js';
 import {
+  EFFECT_CONTRACTS,
   EFFECT_WRAPPER_FIELDS,
   getEffectContract,
   MANAGE_EFFECT_CONTRACT
