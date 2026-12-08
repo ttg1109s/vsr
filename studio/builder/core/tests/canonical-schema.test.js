@@ -13,3 +13,8 @@ test('canonical scenario validator rejects a non-object root', () => {
   assert.deepEqual(validateScenario(null), ['root must be a JSON object']);
   assert.deepEqual(validateScenario([]), ['root must be a JSON object']);
 });
+
+test('canonical validator applies draft-07 constraints, not only module loading', () => {
+  const errors = validateScenario({ formatVersion: 99 });
+  assert.ok(errors.some(error => error.includes('/formatVersion') && error.includes('constant')));
+});
