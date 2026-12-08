@@ -6,12 +6,14 @@ function runtime({ src = {}, inventory = [], hand = [], runtimeObjects = {}, val
   const state = {
     get(path, params = {}) {
       if (path === 'globalState.value') return values[params.id];
+      if (path === 'item.current') return values[`item:${params.id}:current`];
       if (path === 'char.current') return values[`char:${params.charId}:${params.statId}`];
       if (path === 'char.max') return values[`charMax:${params.charId}:${params.statId}`];
       return undefined;
     },
     getRuntime(path, params = {}) {
       if (path === 'actions.[id]') return runtimeObjects.actions?.[params.id];
+      if (path === 'scenes.[id]') return runtimeObjects.scenes?.[params.id];
       return undefined;
     },
     getRuntimeSnapshot(path, params = {}) {
@@ -103,5 +105,67 @@ test('runtime Requirement state compares the native global-state value', () => {
   });
   assert.equal(check(engine, {
     type: 'state', property: 'unlocked', op: '==', value: true
+  }).pass, true);
+});
+
+
+test('runtime Requirement stats reads character and item current/max fields', () => {
+  const engine = runtime({
+    src: {
+      characters: { hero: { stats: { strength: {} } } },
+      itemInfo: { sword: { stats: { damage: {} } } }
+    },
+    values: { 'char:hero:strength': 8 },
+    runtimeObjects: { itemStats: { sword: { damage: { current: 12, max: 20 } } } }
+  });
+  assert.equal(check(engine, {
+    type: 'stats', subtype: 'characters', target: 'hero',
+    property: 'strength', field: 'current', op: '>=', value: 8
+  }).pass, true);
+  assert.equal(check(engine, {
+    type: 'stats', subtype: 'item', target: 'sword',
+    property: 'damage', field: 'max', op: '==', value: 20
+  }).pass, true);
+});
+
+test('runtime Requirement sprite state and layer use property-specific shapes', () => {
+  const engine = runtime({
+    src: { sprite: { hero: {} } },
+    runtimeObjects: {
+      sprites: { hero: { state: 'idle', layer: 4 } }
+    }
+  });
+  assert.equal(check(engine, {
+    type: 'sprite', subtype: 'sprite', target: 'hero',
+    property: 'state', op: '==', value: 'idle'
+  }).pass, true);
+  assert.equal(check(engine, {
+    type: 'sprite', subtype: 'sprite', target: 'hero',
+    property: 'layer', op: '>=', value: 3
+  }).pass, true);
+});
+
+test('runtime Requirement item inventory and usage read canonical inventory and usage values', () => {
+  const engine = runtime({
+    src: { itemInfo: { key: {}, potion: {} } },
+    inventory: ['key', 'potion'],
+    values: { 'item:potion:current': 2 }
+  });
+  assert.equal(check(engine, {
+    type: 'item', subtype: 'inventory', op: 'has', value: 'key'
+  }).pass, true);
+  assert.equal(check(engine, {
+    type: 'item', subtype: 'usage', target: 'potion', op: '==', value: 2
+  }).pass, true);
+});
+
+test('runtime Requirement set reads the selected target object set property', () => {
+  const engine = runtime({
+    src: { scenes: { start: {} } },
+    runtimeObjects: { scenes: { start: { set: { visited: true } } } }
+  });
+  assert.equal(check(engine, {
+    type: 'set', subtype: 'scene', target: 'start',
+    property: 'visited', op: '==', value: true
   }).pass, true);
 });
