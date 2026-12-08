@@ -93,3 +93,21 @@ test('accepts sprite position fields r and s after schema alignment', () => {
     assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
   }
 });
+
+
+test('restricts numeric and property-specific requirement operators', () => {
+  const statsHas = validateRequirementNode(createRequirementGroup('AND', [
+    createRequirementCheck('stats', { subtype: 'characters', target: 'player', property: 'hp', field: 'current', op: 'has', value: 1 })
+  ]));
+  assert.ok(statsHas.diagnostics.some(item => item.code === 'REQ_STATS_OPERATOR'));
+
+  const spritePositionHas = validateRequirementNode(createRequirementGroup('AND', [
+    createRequirementCheck('sprite', { subtype: 'sprite', target: 'hero', property: 'position', field: 'x', op: 'has', value: 1 })
+  ]));
+  assert.ok(spritePositionHas.diagnostics.some(item => item.code === 'REQ_SPRITE_NUMERIC_OPERATOR'));
+
+  const impactGreater = validateRequirementNode(createRequirementGroup('AND', [
+    createRequirementCheck('impact', { target: 'hero', property: 'physics', op: '>', value: true })
+  ]));
+  assert.ok(impactGreater.diagnostics.some(item => item.code === 'REQ_IMPACT_OPERATOR'));
+});
