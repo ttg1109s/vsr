@@ -2378,27 +2378,11 @@
                       ]
                     },
                     "value": {
-                      "oneOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 3,
-                          "items": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          }
-                        },
-                        {
-                          "type": "object"
-                        }
+                      "type": [
+                        "string",
+                        "number",
+                        "array",
+                        "object"
                       ]
                     }
                   },
@@ -4364,27 +4348,11 @@
                       ]
                     },
                     "value": {
-                      "oneOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 3,
-                          "items": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          }
-                        },
-                        {
-                          "type": "object"
-                        }
+                      "type": [
+                        "string",
+                        "number",
+                        "array",
+                        "object"
                       ]
                     }
                   },
