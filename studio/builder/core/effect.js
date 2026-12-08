@@ -256,6 +256,11 @@ function validatePayload(payload, path, add, options = {}) {
   for (const key of ['duration', 'flicker', 'loopSecond', 'priority', 'durationMs']) {
     if (payload[key] !== undefined) validatePrimitive(payload[key], 'number', joinPath(path, key), add);
   }
+  if (payload.level !== undefined && !['info', 'success', 'warning', 'danger', 'special'].includes(payload.level)) add('EFF_NOTIFY_LEVEL', 'level không hợp lệ.', joinPath(path, 'level'));
+  if (payload.soundProfile !== undefined && !['default', 'soft', 'success', 'warning', 'critical', 'special'].includes(payload.soundProfile)) add('EFF_NOTIFY_SOUND', 'soundProfile không hợp lệ.', joinPath(path, 'soundProfile'));
+  if (payload.priority !== undefined && (payload.priority < 0 || payload.priority > 10)) add('EFF_PRIORITY_RANGE', 'priority phải nằm trong khoảng 0..10.', joinPath(path, 'priority'));
+  if (payload.durationMs !== undefined && (payload.durationMs < 0 || payload.durationMs > 30000)) add('EFF_DURATION_RANGE', 'durationMs phải nằm trong khoảng 0..30000.', joinPath(path, 'durationMs'));
+  if (payload.category !== undefined && (payload.category.length < 1 || payload.category.length > 80)) add('EFF_CATEGORY_LENGTH', 'category phải có độ dài 1..80 ký tự.', joinPath(path, 'category'));
   if (payload.index !== undefined && !isIndex(payload.index)) {
     add('EFF_INDEX', 'index phải là số nguyên không âm hoặc array các số nguyên không âm.', joinPath(path, 'index'));
   }
@@ -334,6 +339,7 @@ function validatePayload(payload, path, add, options = {}) {
         if (field === 'max' && payload.mode === 'full') add('EFF_CHARACTER_STATS_COMBINATION', 'field=max không hỗ trợ mode=full.', joinPath(path, 'mode'));
       }
     }
+    if (payload.subtype === 'mng_items' && payload.value !== undefined && typeof payload.value !== 'string' && !isResolver(payload.value)) add('EFF_CHARACTER_ITEM_VALUE', 'mng_items value phải là Item ID string.', joinPath(path, 'value'));
     if (payload.subtype === 'mng_stats') {
       if (payload.exec === 'add' && !Object.hasOwn(payload, 'property')) add('EFF_FIELD_REQUIRED', 'mng_stats exec=add yêu cầu property.', joinPath(path, 'property'));
       if (payload.value !== undefined && !isResolver(payload.value) && typeof payload.value !== 'string') add('EFF_CHARACTER_MNG_STATS_VALUE', 'mng_stats value phải là Stat ID hoặc chuỗi resolver.', joinPath(path, 'value'));
@@ -351,8 +357,28 @@ function validatePayload(payload, path, add, options = {}) {
         add('EFF_CHARACTER_MOVE_MODE', 'Giá trị move không được MovingLogic hỗ trợ.', joinPath(path, 'value'));
       }
       if (payload.exec === 'set' && payload.property === 'moving') validatePrimitive(payload.value, 'boolean', joinPath(path, 'value'), add);
-      if (payload.property === 'moveList' && payload.exec === 'set' && !Array.isArray(payload.value)) {
-        add('EFF_CHARACTER_MOVE_LIST', 'moving.set moveList yêu cầu value là array.', joinPath(path, 'value'));
+      if (payload.exec === 'set' && payload.property === 'moveList') {
+        if (!Array.isArray(payload.value)) add('EFF_CHARACTER_MOVE_LIST', 'moving.set moveList yêu cầu value là array.', joinPath(path, 'value'));
+        else {
+          const ids = new Set();
+          payload.value.forEach((entry, index) => {
+            const entryPath = joinPath(joinPath(path, 'value'), index);
+            if (!isRecord(entry) || !isNonEmptyString(entry.scene_id) || !isNonEmptyString(entry.entryId) ||
+                !/^[A-Za-z0-9.-]+$/.test(entry.entryId) ||
+                (entry.countVisited !== undefined && (!Number.isSafeInteger(entry.countVisited) || entry.countVisited < 0))) {
+              add('EFF_CHARACTER_MOVE_ENTRY', 'Move entry cần scene_id, entryId hợp lệ và countVisited không âm nếu có.', entryPath);
+            }
+            if (entry?.entryId && ids.has(entry.entryId)) add('EFF_CHARACTER_MOVE_ENTRY_DUPLICATE', `entryId bị trùng: ${entry.entryId}.`, joinPath(entryPath, 'entryId'));
+            if (entry?.entryId) ids.add(entry.entryId);
+          });
+        }
+      }
+      if (payload.exec === 'add' && isRecord(payload.value) &&
+          (!isNonEmptyString(payload.value.scene_id) || !isNonEmptyString(payload.value.entryId) || !/^[A-Za-z0-9.-]+$/.test(payload.value.entryId))) {
+        add('EFF_CHARACTER_MOVE_ENTRY', 'moving.add yêu cầu một Move entry hợp lệ.', joinPath(path, 'value'));
+      }
+      if (payload.exec === 'replace' && isRecord(payload.value) && !isNonEmptyString(payload.value.scene_id)) {
+        add('EFF_CHARACTER_MOVE_ENTRY', 'moving.replace yêu cầu value.scene_id.', joinPath(path, 'value.scene_id'));
       }
     }
   }
