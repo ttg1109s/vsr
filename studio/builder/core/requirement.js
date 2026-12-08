@@ -177,6 +177,7 @@ export function validateRequirementNode(node, options = {}) {
         if (!checkString(check.target)) add('REQ_FIELD_REQUIRED', 'sprite yêu cầu target là Sprite ID.', joinPath(checkPath, 'target'));
         if (!['state', 'layer', 'position'].includes(check.property)) add('REQ_SPRITE_PROPERTY', 'sprite.property chỉ nhận state, layer hoặc position theo CheckTypeHandler.', joinPath(checkPath, 'property'));
         if (check.property === 'position') {
+          if (!['==', '!=', '>', '>=', '<', '<='].includes(check.op)) add('REQ_SPRITE_NUMERIC_OPERATOR', 'sprite.position chỉ hỗ trợ toán tử so sánh số.', joinPath(checkPath, 'op'));
           if (!['x', 'y', 'z', 'r', 's'].includes(check.field)) add('REQ_SPRITE_FIELD', 'sprite.position yêu cầu field=x|y|z|r|s.', joinPath(checkPath, 'field'));
           checkValueType(check.value, 'number', joinPath(checkPath, 'value'), add);
         } else if (check.property === 'state') {
