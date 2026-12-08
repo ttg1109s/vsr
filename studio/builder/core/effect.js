@@ -510,17 +510,17 @@ function validatePayload(payload, path, add, options = {}) {
     if (payload.method !== 'empty' && payload.value !== undefined && !isResolver(payload.value)) {
       const value = payload.value;
       if (payload.table === 'routers') {
-        if (payload.method === 'set' && (!Array.isArray(value) || !value.every(item => typeof item === 'string'))) add('EFF_CMS_VALUE', 'cms.routers.actions set yêu cầu array Action ID string.', joinPath(path, 'value'));
-        if (['add', 'remove', 'insert'].includes(payload.method) && typeof value !== 'string') add('EFF_CMS_VALUE', `cms.routers.actions ${payload.method} yêu cầu Action ID string.`, joinPath(path, 'value'));
+        if (payload.method === 'set' && (!Array.isArray(value) || !value.every(item => typeof item === 'string' && item.trim() !== ''))) add('EFF_CMS_VALUE', 'cms.routers.actions set yêu cầu array Action ID string không rỗng.', joinPath(path, 'value'));
+        if (['add', 'remove', 'insert'].includes(payload.method) && (typeof value !== 'string' || value.trim() === '')) add('EFF_CMS_VALUE', `cms.routers.actions ${payload.method} yêu cầu Action ID string.`, joinPath(path, 'value'));
       } else if (payload.column === 'relationship') {
         const pair = item => Array.isArray(item) && item.length === 2 && item.every(part => typeof part === 'string');
-        if (['add', 'insert'].includes(payload.method) && !pair(value)) add('EFF_CMS_VALUE', `cms.characters.relationship ${payload.method} yêu cầu [tag, characterId].`, joinPath(path, 'value'));
-        if (payload.method === 'remove' && typeof value !== 'string' && !pair(value)) add('EFF_CMS_VALUE', 'cms.characters.relationship remove yêu cầu tag hoặc [tag, characterId].', joinPath(path, 'value'));
+        if (['add', 'insert'].includes(payload.method) && (!pair(value) || !value.every(part => part.trim() !== ''))) add('EFF_CMS_VALUE', `cms.characters.relationship ${payload.method} yêu cầu [tag, characterId] không rỗng.`, joinPath(path, 'value'));
+        if (payload.method === 'remove' && !(typeof value === 'string' && value.trim() !== '') && !pair(value)) add('EFF_CMS_VALUE', 'cms.characters.relationship remove yêu cầu tag hoặc [tag, characterId].', joinPath(path, 'value'));
         if (payload.method === 'set' && (!Array.isArray(value) || !value.every(pair))) add('EFF_CMS_VALUE', 'cms.characters.relationship set yêu cầu array các cặp [tag, characterId].', joinPath(path, 'value'));
       } else if (payload.column === 'met') {
-        if (['add', 'remove'].includes(payload.method) && typeof value !== 'string') add('EFF_CMS_VALUE', `cms.characters.met ${payload.method} yêu cầu Character ID string.`, joinPath(path, 'value'));
+        if (['add', 'remove'].includes(payload.method) && (typeof value !== 'string' || value.trim() === '')) add('EFF_CMS_VALUE', `cms.characters.met ${payload.method} yêu cầu Character ID string không rỗng.`, joinPath(path, 'value'));
         if (['set', 'insert'].includes(payload.method) &&
-            !(typeof value === 'string' || (isRecord(value) && typeof value.id === 'string' &&
+            !((typeof value === 'string' && value.trim() !== '') || (isRecord(value) && typeof value.id === 'string' && value.id.trim() !== '' &&
               (value.count === undefined || Number.isFinite(Number(value.count)))))) {
           add('EFF_CMS_VALUE', 'cms.characters.met set/insert yêu cầu ID hoặc object {id, count?}.', joinPath(path, 'value'));
         }
