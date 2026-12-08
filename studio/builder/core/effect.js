@@ -72,12 +72,12 @@ export function createEffectPayload(type, subtype, fields = {}) {
     },
     characters: {
       edit_stats: { target: '', property: '', value: 0, field: 'current', mode: 'adjust' },
-      mng_stats: { target: '', exec: 'add', property: '', value: 0 },
+      mng_stats: { target: '', exec: 'add', property: '', value: '' },
       mng_items: { target: '', exec: 'transfer', source: '', value: '' },
       moving: { target: '', exec: 'set', property: 'move', value: 'random' }
     },
     cms: {
-      characters: { id: '', column: 'relationship', method: 'add', value: '' },
+      characters: { id: '', column: 'relationship', method: 'add', value: ['', ''] },
       routers: { id: '', column: 'actions', method: 'add', value: '' }
     },
     notify: {
