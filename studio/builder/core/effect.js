@@ -96,9 +96,10 @@ export function createEffectPayload(type, subtype, fields = {}) {
   const result = { ...base, ...fields };
 
   // Reconcile defaults when a caller selects a conditional branch.
-  if (type === 'set' && subtype === 'state' &&
-      ['bool', 'str'].includes(result.dataType) && !Object.hasOwn(fields, 'operation')) {
-    delete result.operation;
+  if (type === 'set' && subtype === 'state') {
+    if (['bool', 'str'].includes(result.dataType) && !Object.hasOwn(fields, 'operation')) delete result.operation;
+    if (result.dataType === 'bool' && !Object.hasOwn(fields, 'value')) result.value = false;
+    if (result.dataType === 'str' && !Object.hasOwn(fields, 'value')) result.value = '';
   }
   if (type === 'set' && subtype === 'sprite' && !Object.hasOwn(fields, 'value')) {
     result.value = {
@@ -115,6 +116,7 @@ export function createEffectPayload(type, subtype, fields = {}) {
     if (!Object.hasOwn(fields, 'value')) delete result.value;
   }
   if (type === 'characters' && subtype === 'moving') {
+    if (['add', 'remove', 'replace'].includes(result.exec) && !Object.hasOwn(fields, 'property')) result.property = 'moveList';
     if (result.exec === 'set' && result.property === 'moveList' && !Object.hasOwn(fields, 'value')) result.value = [];
     if (result.exec === 'set' && result.property === 'moving' && !Object.hasOwn(fields, 'value')) result.value = false;
     if (['add', 'replace'].includes(result.exec) && result.property === 'moveList' && !Object.hasOwn(fields, 'value')) {
