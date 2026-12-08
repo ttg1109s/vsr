@@ -91,3 +91,14 @@ test('creates branch-aware payload defaults', () => {
   const moveList = createEffectPayload('characters', 'moving', { exec: 'set', property: 'moveList' });
   assert.deepEqual(moveList.value, []);
 });
+
+
+test('accepts schema-common hide field and warns when handler ignores it', () => {
+  const result = validate([{ type: 'goto', subtype: 'scene', target: 'intro', hide: true }]);
+  assert.equal(result.valid, true);
+  assert.ok(result.diagnostics.some(item => item.code === 'EFF_HIDE_UNUSED' && item.severity === 'warning'));
+  assert.equal(result.diagnostics.some(item => item.code === 'EFF_UNKNOWN_FIELD'), false);
+
+  const invalidType = validate([{ type: 'skip_all', hide: 'yes' }]);
+  assert.ok(invalidType.diagnostics.some(item => item.code === 'EFF_HIDE_TYPE'));
+});
