@@ -90,3 +90,21 @@ test('Builder capability type registries match canonical schema type enums', () 
     Object.keys(REQUIREMENT_CAPABILITIES).sort()
   );
 });
+
+
+test('set.sprite outer value contract permits nested position tuples in both contexts', () => {
+  for (const definition of [schema.definitions.runnable_wrapper, schema.definitions.effect_details]) {
+    const setRule = findIf(definition.allOf, { type: 'set' });
+    const spriteRule = findIf(setRule.then.allOf, { subtype: 'sprite' });
+    assert.deepEqual(
+      spriteRule.then.properties.value.type,
+      ['string', 'number', 'array', 'object']
+    );
+    const positionRule = findIf(spriteRule.then.allOf, { property: 'position' });
+    assert.ok(positionRule.then.properties.value.oneOf.some(branch =>
+      branch.type === 'array' &&
+      branch.items?.[0]?.type === 'array' &&
+      branch.items?.[1]?.type === 'array'
+    ));
+  }
+});
