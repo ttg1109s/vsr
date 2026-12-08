@@ -95,6 +95,8 @@ export function validateRunnableList(list, options = {}) {
       add('EFF_PAYLOAD_SHAPE', 'Effect payload phải là object có type.', payloadPath);
       return;
     }
+    // EffectSystem explicitly permits skip_all as an inline effect payload.
+    if (payload.type === 'skip_all') return;
     if (!PAYLOAD_TYPES.has(payload.type)) {
       add('EFF_PAYLOAD_UNSUPPORTED', `Effect payload type không có handler: ${payload.type}.`, joinPath(payloadPath, 'type'));
       return;
