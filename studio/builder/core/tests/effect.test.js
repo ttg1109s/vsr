@@ -180,3 +180,28 @@ test('validates common hide field on inline control payloads', () => {
   }]);
   assert.ok(skipAllInvalid.diagnostics.some(item => item.code === 'EFF_HIDE_TYPE'));
 });
+
+
+test('validates nested falling environment and world schema constraints', () => {
+  const invalid = validate([{
+    type: 'set', subtype: 'sprite', target: 'hero', property: 'position',
+    value: [[0, 0, 0], []],
+    falling: {
+      environment: [{ shape: 'sphere', radius: -1, offset: 'bad', enabled: 'yes' }],
+      world: { gravity: [0, 1], velocityIterations: 0, positionIterations: -1, planeOffset: 'bad' }
+    }
+  }]);
+  for (const code of ['EFF_FALLING_RADIUS', 'EFF_FALLING_OFFSET', 'EFF_FALLING_ENABLED', 'EFF_FALLING_VEC3', 'EFF_FALLING_WORLD_ITERATIONS', 'EFF_FALLING_WORLD_OFFSET']) {
+    assert.ok(invalid.diagnostics.some(item => item.code === code), code);
+  }
+
+  const valid = validate([{
+    type: 'set', subtype: 'sprite', target: 'hero', property: 'position',
+    value: [[0, 0, 0], []],
+    falling: {
+      environment: [{ shape: 'plane', normal: [0, 1, 0], offset: 0, enabled: true }],
+      world: { gravity: [0, -9.81, 0], dimension: '3D', plane: 'XZ', velocityIterations: 8, positionIterations: 3 }
+    }
+  }]);
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+});
