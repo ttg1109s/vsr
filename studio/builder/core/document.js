@@ -242,6 +242,27 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
     if (exists && typeof cfg.target === 'string' && !isDynamic(cfg.target) && !exists()) {
       add('REF_MANAGE_TARGET_MISSING', `manage_effect ${cfg.space} target không tồn tại: '${cfg.target}'.`, `${path}.inline.target`);
     }
+    if (cfg.space === 'chat' && typeof cfg.target === 'string' && !isDynamic(cfg.target) &&
+        typeof cfg.in === 'string' && cfg.in.includes(':') && has(scenario.chat, cfg.target)) {
+      const [blockId, choiceId] = cfg.in.split(':', 2);
+      const chat = scenario.chat[cfg.target];
+      const block = chat?.block?.[blockId];
+      if (!block) {
+        add('REF_MANAGE_CHAT_BLOCK_MISSING', `manage_effect chat block không tồn tại: '${blockId}'.`, `${path}.inline.in`);
+      } else {
+        const choices = chat.choice?.[block.choice_id];
+        if (!Array.isArray(choices) || !choices.some(choice => choice?.id === choiceId)) {
+          add('REF_MANAGE_CHAT_CHOICE_MISSING', `manage_effect chat choice không tồn tại: '${choiceId}'.`, `${path}.inline.in`);
+        }
+      }
+    }
+    if (cfg.space === 'character_move' && typeof cfg.target === 'string' && !isDynamic(cfg.target) &&
+        typeof cfg.moveEntryId === 'string' && has(scenario.characters, cfg.target)) {
+      const moveList = scenario.characters[cfg.target]?.moveList;
+      if (Array.isArray(moveList) && !moveList.some(entry => entry?.entryId === cfg.moveEntryId)) {
+        add('REF_MOVE_ENTRY_MISSING', `Move Entry không tồn tại: '${cfg.moveEntryId}'.`, `${path}.inline.moveEntryId`);
+      }
+    }
   }
 }
 
