@@ -178,7 +178,17 @@ function scanScenario(scenario) {
       })
     });
     diagnostics.push(...result.diagnostics);
-    list.forEach((runnable, index) => validateEffectReferences(runnable, scenario, `${path}[${index}]`, diagnostics));
+    const inspect = (runnable, runnablePath) => {
+      if (!isRecord(runnable)) return;
+      if (isRecord(runnable.req)) validateRequirementReferences(runnable.req, scenario, `${runnablePath}.req`, diagnostics, templates);
+      if (runnable.type === 'effect') {
+        if (Array.isArray(runnable.inline)) runnable.inline.forEach((child, index) => inspect(child, `${runnablePath}.inline[${index}]`));
+        else if (isRecord(runnable.inline)) inspect(runnable.inline, `${runnablePath}.inline`);
+      }
+      if (runnable.type === 'manage_effect' && runnable.inline?.subtype === 'add_effect') inspect(runnable.inline.content, `${runnablePath}.inline.content`);
+      validateEffectReferences(runnable, scenario, runnablePath, diagnostics);
+    };
+    list.forEach((runnable, index) => inspect(runnable, `${path}[${index}]`));
   };
 
   for (const [id, template] of Object.entries(effectTemplates)) {
@@ -197,6 +207,73 @@ function scanScenario(scenario) {
     }
     if (!isRecord(value)) return;
     for (const [key, child] of Object.entries(value)) {
+      if (path === ' = path === '$' ? key : `${path}.${key}`;
+      if (key === 'req' && isRecord(child)) {
+        const result = validateRequirementNode(child, { templates, path: childPath });
+        diagnostics.push(...result.diagnostics);
+        validateRequirementReferences(child, scenario, childPath, diagnostics, templates);
+        continue;
+      }
+      walk(child, childPath);
+    }
+  };
+  walk(scenario);
+
+  const actions = scenario.actions || {};
+  const sprites = scenario.sprite || {};
+  for (const [sceneId, scene] of Object.entries(scenario.scenes || {})) {
+    const parentId = scene?.meta?.parentScene;
+    if (parentId && !has(scenario.scenes, parentId)) add('REF_SCENE_PARENT_MISSING', `Parent Scene không tồn tại: '${parentId}'.`, `scenes.${sceneId}.meta.parentScene`);
+    for (const [routerId, router] of Object.entries(scene?.routers || {})) {
+      for (const [index, actionId] of (router?.actions || []).entries()) {
+        if (typeof actionId === 'string' && !has(actions, actionId)) {
+          add('REF_ACTION_MISSING', `Router tham chiếu Action không tồn tại '${actionId}'.`, `scenes.${sceneId}.routers.${routerId}.actions[${index}]`);
+        }
+      }
+      for (const [index, spriteId] of (router?.sprites || []).entries()) {
+        if (typeof spriteId === 'string' && !has(sprites, spriteId)) {
+          add('REF_SPRITE_MISSING', `Router tham chiếu Sprite không tồn tại '${spriteId}'.`, `scenes.${sceneId}.routers.${routerId}.sprites[${index}]`);
+        }
+      }
+    }
+  }
+  return diagnostics;
+}
+
+/**
+ * Scenario facade. The caller's input is copied and never mutated.
+ * Validation is static: this module does not execute engine effects or
+ * evaluate Requirements against live runtime state.
+ */
+export function createStudioDocument(scenario) {
+  if (!isRecord(scenario)) throw new TypeError('Scenario root must be an object.');
+  const data = cloneJson(scenario);
+
+  return Object.freeze({
+    toJSON: () => cloneJson(data),
+    get: path => {
+      if (path === '' || path === '$') return cloneJson(data);
+      const value = path.replace(/^\$\.?/, '').split('.').filter(Boolean)
+        .reduce((current, key) => current?.[key], data);
+      return value === undefined ? undefined : cloneJson(value);
+    },
+    validateRequirement: (node, options = {}) => validateRequirementNode(node, {
+      templates: data.templates?.requirements || {},
+      ...options
+    }),
+    validateEffects: (list, options = {}) => validateRunnableList(list, {
+      templates: data.templates?.effects || {},
+      validateRequirement: (node, reqOptions) => validateRequirementNode(node, {
+        templates: data.templates?.requirements || {},
+        ...reqOptions
+      }),
+      ...options
+    }),
+    validateReferences: () => validationResult(scanScenario(data)),
+    validateAll: () => validationResult(scanScenario(data))
+  });
+}
+ && key === 'templates') continue;
       const childPath = path === '$' ? key : `${path}.${key}`;
       if (key === 'req' && isRecord(child)) {
         const result = validateRequirementNode(child, { templates, path: childPath });
