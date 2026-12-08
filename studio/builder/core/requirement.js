@@ -123,10 +123,12 @@ export function validateRequirementNode(node, options = {}) {
           if (!['==', '!=', '>', '>=', '<', '<='].includes(check.op)) add('REQ_ITEM_OPERATOR', 'item.usage yêu cầu toán tử so sánh số.', joinPath(checkPath, 'op'));
           checkValueType(check.value, 'number', joinPath(checkPath, 'value'), add);
         }
-        if (check.subtype === 'hand' && check.op === '==') {
-          checkValueType(check.value, 'stringArray', joinPath(checkPath, 'value'), add);
-        } else if (check.subtype === 'hand' && check.value !== undefined) {
-          checkValueType(check.value, 'string', joinPath(checkPath, 'value'), add);
+        if (check.subtype === 'hand') {
+          if (!['has', '!has', '=='].includes(check.op)) {
+            add('REQ_ITEM_OPERATOR', 'item.hand chỉ cung cấp phép kiểm tra chứa/không chứa item hoặc so sánh danh sách có thứ tự (has, !has, ==).', joinPath(checkPath, 'op'));
+          }
+          if (check.op === '==') checkValueType(check.value, 'stringArray', joinPath(checkPath, 'value'), add);
+          else if (['has', '!has'].includes(check.op)) checkValueType(check.value, 'string', joinPath(checkPath, 'value'), add);
         }
         if (check.broken !== undefined && typeof check.broken !== 'boolean') add('REQ_BROKEN_TYPE', 'broken phải là boolean.', joinPath(checkPath, 'broken'));
         if (check.field !== undefined) add('REQ_ITEM_HAND_FIELD_UNUSED', 'field không được ItemStrategies đọc trong Requirement; schema có khai báo field cho một nhánh hand nhưng runtime không sử dụng.', joinPath(checkPath, 'field'), 'warning');
@@ -147,13 +149,10 @@ export function validateRequirementNode(node, options = {}) {
         break;
       }
       case 'set': {
-        const subtypes = ['scene', 'router', 'action', 'characters', 'chat', 'chat_choice', 'automation', 'sprite'];
+        const subtypes = ['scene', 'router', 'action', 'characters', 'chat', 'chat_choice', 'automation'];
         if (!subtypes.includes(check.subtype)) add('REQ_SUBTYPE_UNSUPPORTED', `set subtype không hợp lệ: ${String(check.subtype)}.`, joinPath(checkPath, 'subtype'));
         for (const key of ['target', 'property']) {
           if (!Object.hasOwn(check, key)) add('REQ_FIELD_REQUIRED', `set yêu cầu '${key}'.`, joinPath(checkPath, key));
-        }
-        if (check.subtype === 'sprite') {
-          add('REQ_SET_SPRITE_NO_RETRIEVER', 'LogicSystem.checkSingle chấp nhận set.sprite về mặt shape nhưng ObjectRetrievers không có sprite retriever; check này không thể đọc object và sẽ luôn fail.', checkPath, 'warning');
         }
         break;
       }
@@ -178,7 +177,7 @@ export function validateRequirementNode(node, options = {}) {
         if (!['state', 'layer', 'position'].includes(check.property)) add('REQ_SPRITE_PROPERTY', 'sprite.property chỉ nhận state, layer hoặc position theo CheckTypeHandler.', joinPath(checkPath, 'property'));
         if (check.property === 'position') {
           if (!['x', 'y', 'z', 'r', 's'].includes(check.field)) add('REQ_SPRITE_FIELD', 'sprite.position yêu cầu field=x|y|z|r|s.', joinPath(checkPath, 'field'));
-          if (['r', 's'].includes(check.field)) add('REQ_SCHEMA_RUNTIME_DRIFT', 'Engine LogicSystem hỗ trợ field r/s nhưng enum field trong schema có thể loại hai giá trị này do enum giao nhau ở allOf.', joinPath(checkPath, 'field'), 'warning');
+          if (['r', 's'].includes(check.field)) add('REQ_SCHEMA_RUNTIME_DRIFT', 'Engine runtime hỗ trợ field r/s nhưng schema hiện tại loại hai giá trị này do enum field giao nhau ở allOf.', joinPath(checkPath, 'field'));
           checkValueType(check.value, 'number', joinPath(checkPath, 'value'), add);
         } else if (check.property === 'state') {
           if (Object.hasOwn(check, 'field')) add('REQ_SPRITE_FIELD_UNUSED', 'sprite.state không được có field.', joinPath(checkPath, 'field'));
