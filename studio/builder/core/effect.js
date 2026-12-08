@@ -322,7 +322,8 @@ function validatePayload(payload, path, add, options = {}) {
   const allowed = new Set([
     'type',
     ...(payload.type === 'cms' ? ['table'] : ['subtype']),
-    ...(options.wrapperContext ? ['skip', 'req', 'hide'] : []),
+    ...(options.wrapperContext ? ['skip', 'req'] : []),
+    'hide',
     ...contract.required, ...contract.optional
   ]);
   // Some engine handlers accept a common context key even when it is not a
@@ -373,6 +374,10 @@ function validatePayload(payload, path, add, options = {}) {
   if (payload.category !== undefined && (payload.category.length < 1 || payload.category.length > 80)) add('EFF_CATEGORY_LENGTH', 'category phải có độ dài 1..80 ký tự.', joinPath(path, 'category'));
   if (payload.index !== undefined && !isIndex(payload.index)) {
     add('EFF_INDEX', 'index phải là số nguyên không âm hoặc array các số nguyên không âm.', joinPath(path, 'index'));
+  }
+
+  if (payload.hide === true && payload.type !== 'item') {
+    add('EFF_HIDE_UNUSED', 'hide chỉ có tác dụng với các Effect thuộc type=item; handler này không đọc trường hide.', joinPath(path, 'hide'), 'warning');
   }
 
   if (payload.type === 'set') {
