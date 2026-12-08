@@ -23,7 +23,17 @@ const CHECK_FIELDS = Object.freeze({
 });
 
 export function createRequirementCheck(type = 'state', fields = {}) {
-  return { type, op: '==', value: '', ...fields };
+  const defaults = {
+    item: { subtype: 'inventory', op: 'has', value: '' },
+    state: { op: '==', property: '', value: '' },
+    stats: { subtype: 'characters', target: '', property: '', field: 'current', op: '==', value: 0 },
+    set: { subtype: 'scene', target: '', property: '', op: '==', value: '' },
+    relationship: { target: '', character: '', op: 'has', value: '' },
+    action_count: { target: '', phase: 'normal', op: '==', value: 0 },
+    sprite: { subtype: 'sprite', target: '', property: 'position', field: 'x', op: '==', value: 0 },
+    impact: { target: '', property: 'target', op: '==', value: '' }
+  };
+  return { type, ...(defaults[type] || { op: '==', value: '' }), ...fields };
 }
 
 export function createRequirementGroup(logic = 'AND', check = []) {
