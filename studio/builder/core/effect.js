@@ -7,6 +7,7 @@ import {
 import {
   EFFECT_CONTRACTS,
   EFFECT_WRAPPER_FIELDS,
+  getEffectContract,
   MANAGE_EFFECT_CONTRACT
 } from './effect-contracts.js';
 
@@ -33,6 +34,65 @@ export function createInlineEffect(inline, fields = {}) {
 
 export function createRunnableList(items = []) {
   return Array.isArray(items) ? items : [];
+}
+
+/**
+ * Create an editable payload skeleton for a concrete engine handler branch.
+ * Empty IDs/text are deliberate placeholders; validateRunnableList reports
+ * them until the author supplies real values.
+ */
+export function createEffectPayload(type, subtype, fields = {}) {
+  const contract = getEffectContract(type, subtype);
+  if (!contract) throw new RangeError(`Unsupported effect contract: ${type}.${String(subtype)}`);
+
+  let base = type === 'cms' ? { type, table: subtype } : { type, subtype };
+  const skeletons = {
+    item: {
+      stats: { target: '', property: '', value: 0, exec: 'adjust', field: 'current' },
+      add: { target: '' }, remove: { target: '' }, hand_off: { target: '' },
+      hand_on: { target: '' }, usage: { target: '', value: 1 }
+    },
+    set: {
+      state: { target: '', value: 0, dataType: 'int', operation: 'adjust' },
+      scene: { target: '', property: '', value: '' },
+      router: { property: '', value: '' },
+      automation: { target: '', property: '', value: '' },
+      action: { target: '', property: '', value: '' },
+      character: { target: '', property: '', value: '' },
+      action_count: { target: '', phase: 'normal', value: 0 },
+      sprite: { target: '', property: 'state', value: '' }
+    },
+    goto: {
+      scene: { target: '' }, router: { target: '' }, chat: { target: '' },
+      end: { target: '' }, in_faker: { target: '' }, out_faker: {}
+    },
+    characters: {
+      edit_stats: { target: '', property: '', value: 0, field: 'current', mode: 'adjust' },
+      mng_stats: { target: '', exec: 'add', property: '', value: 0 },
+      mng_items: { target: '', exec: 'transfer', source: '', value: '' },
+      moving: { target: '', exec: 'set', property: 'move', value: 'random' }
+    },
+    cms: {
+      characters: { id: '', column: 'relationship', method: 'add', value: '' },
+      routers: { id: '', column: 'actions', method: 'add', value: '' }
+    },
+    notify: {
+      default: { text: '', title: 'Notice', level: 'info' },
+      toast: { text: '', title: 'Notice', level: 'info' },
+      modal: { text: '', title: 'Notice', level: 'info' }
+    },
+    vfx: { '*': { target: '', value: '', control: 'start' } },
+    timer: {
+      router: { target: '', control: 'pause' },
+      cooldown: { target: '', control: 'pause' }
+    }
+  };
+  if (type === 'manage_effect') {
+    base = { type, inline: { space: 'router', in: 'enter', subtype: 'locked', target: '', index: [0] } };
+  } else {
+    base = { ...base, ...(skeletons[type]?.[subtype] || skeletons[type]?.['*'] || {}) };
+  }
+  return { ...base, ...fields };
 }
 
 function validatePrimitive(value, expected, path, add) {
@@ -168,6 +228,9 @@ function validatePayload(payload, path, add, options = {}) {
   }
   for (const key of contract.required) {
     if (!Object.hasOwn(payload, key)) add('EFF_FIELD_REQUIRED', `${payload.type}${payload.subtype ? '.' + payload.subtype : ''} yêu cầu trường '${key}'.`, joinPath(path, key));
+    else if (['target', 'property', 'source', 'id'].includes(key) && typeof payload[key] === 'string' && payload[key].trim() === '') {
+      add('EFF_FIELD_EMPTY', `${payload.type}${payload.subtype ? '.' + payload.subtype : ''}.${key} không được để trống.`, joinPath(path, key));
+    }
   }
   for (const [key, values] of Object.entries(contract.enums || {})) {
     if (payload[key] !== undefined && !values.includes(payload[key])) {
