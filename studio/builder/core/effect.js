@@ -139,7 +139,7 @@ function validatePrimitive(value, expected, path, add) {
   const valid = {
     string: v => typeof v === 'string',
     number: v => typeof v === 'number' && Number.isFinite(v),
-    integer: v => Number.isSafeInteger(v),
+    integer: v => Number.isInteger(v) && Number.isFinite(v),
     boolean: v => typeof v === 'boolean',
     array: Array.isArray,
     object: isRecord,
@@ -235,6 +235,8 @@ function validateManageConfig(config, path, add, visitRunnable) {
   for (const key of ['space', 'in', 'subtype', 'target', 'moveEntryId']) {
     if (config[key] !== undefined && typeof config[key] !== 'string') {
       add('EFF_FIELD_TYPE', `manage_effect.${key} phải là string.`, joinPath(path, key));
+    } else if (['space', 'in', 'subtype', 'target'].includes(key) && config[key] === '') {
+      add('EFF_FIELD_EMPTY', `manage_effect.${key} không được để trống.`, joinPath(path, key));
     }
   }
   if (['locked', 'unlocked', 'remove_effect'].includes(config.subtype) && config.index === undefined) {
@@ -596,8 +598,7 @@ export function validateRunnableList(list, options = {}) {
           const next = new Set(templateStack);
           next.add(runnable.ref);
           const content = templates[runnable.ref];
-          if (Array.isArray(content)) visitList(content, `templates.effects.${runnable.ref}`, next);
-          else visitPayloadWithContext(content, `templates.effects.${runnable.ref}`);
+          visitList(content, `templates.effects.${runnable.ref}`, next);
         }
       }
       if (runnable.inline !== undefined) {
