@@ -130,6 +130,7 @@ export function validateRequirementNode(node, options = {}) {
         }
         if (check.broken !== undefined && typeof check.broken !== 'boolean') add('REQ_BROKEN_TYPE', 'broken phải là boolean.', joinPath(checkPath, 'broken'));
         if (check.field !== undefined) add('REQ_ITEM_HAND_FIELD_UNUSED', 'field không được ItemStrategies đọc trong Requirement; schema có khai báo field cho một nhánh hand nhưng runtime không sử dụng.', joinPath(checkPath, 'field'), 'warning');
+        if (check.subtype === 'usage' && check.broken !== undefined) add('REQ_ITEM_BROKEN_UNUSED', 'broken không được ItemStrategies.usage đọc.', joinPath(checkPath, 'broken'), 'warning');
         break;
       }
       case 'state': {
@@ -177,6 +178,7 @@ export function validateRequirementNode(node, options = {}) {
         if (!['state', 'layer', 'position'].includes(check.property)) add('REQ_SPRITE_PROPERTY', 'sprite.property chỉ nhận state, layer hoặc position theo CheckTypeHandler.', joinPath(checkPath, 'property'));
         if (check.property === 'position') {
           if (!['x', 'y', 'z', 'r', 's'].includes(check.field)) add('REQ_SPRITE_FIELD', 'sprite.position yêu cầu field=x|y|z|r|s.', joinPath(checkPath, 'field'));
+          if (['r', 's'].includes(check.field)) add('REQ_SCHEMA_RUNTIME_DRIFT', 'Engine LogicSystem hỗ trợ field r/s nhưng enum field trong schema có thể loại hai giá trị này do enum giao nhau ở allOf.', joinPath(checkPath, 'field'), 'warning');
           checkValueType(check.value, 'number', joinPath(checkPath, 'value'), add);
         } else if (check.property === 'state') {
           if (Object.hasOwn(check, 'field')) add('REQ_SPRITE_FIELD_UNUSED', 'sprite.state không được có field.', joinPath(checkPath, 'field'));
