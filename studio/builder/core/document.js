@@ -10,10 +10,10 @@ const isDynamic = value => typeof value === 'string' && RESOLVER.test(value);
 const has = (object, key) => Object.hasOwn(object || {}, key);
 
 function parseJsonPath(path) {
-  const source = String(path).replace(/^\\$\\.?/, '');
+  const source = String(path).replace(/^\$\.?/, '');
   if (!source) return [];
   const tokens = [];
-  const pattern = /(?:^|\\.)([^.[\\]]+)|\\[(\\d+)\\]|\\[("(?:\\\\.|[^"])*")\\]/g;
+  const pattern = /(?:^|\.)([^.[\]]+)|\[(\d+)\]|\[("(?:\\.|[^"])*")\]/g;
   let match;
   while ((match = pattern.exec(source)) !== null) {
     if (match[1] !== undefined) tokens.push(match[1]);
