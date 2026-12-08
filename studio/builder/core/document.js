@@ -144,7 +144,7 @@ function validateEffectReferences(runnable, scenario, path, diagnostics) {
   }
 }
 
-function scanScenario(scenario) {
+function scanScenario(scenario, includeStructure = true) {
   const diagnostics = [];
   const templates = scenario.templates?.requirements || {};
   const effectTemplates = scenario.templates?.effects || {};
@@ -153,21 +153,25 @@ function scanScenario(scenario) {
   );
 
   for (const [id, template] of Object.entries(templates)) {
-    const result = validateRequirementNode(template, { templates, path: `templates.requirements.${id}` });
-    diagnostics.push(...result.diagnostics);
+    if (includeStructure) {
+      const result = validateRequirementNode(template, { templates, path: `templates.requirements.${id}` });
+      diagnostics.push(...result.diagnostics);
+    }
     validateRequirementReferences(template, scenario, `templates.requirements.${id}`, diagnostics, templates);
   }
 
   const validateEffects = (list, path) => {
-    const result = validateRunnableList(list, {
-      path,
-      templates: effectTemplates,
-      validateRequirement: (req, reqOptions) => validateRequirementNode(req, {
-        templates,
-        ...reqOptions
-      })
-    });
-    diagnostics.push(...result.diagnostics);
+    if (includeStructure) {
+      const result = validateRunnableList(list, {
+        path,
+        templates: effectTemplates,
+        validateRequirement: (req, reqOptions) => validateRequirementNode(req, {
+          templates,
+          ...reqOptions
+        })
+      });
+      diagnostics.push(...result.diagnostics);
+    }
     const inspect = (runnable, runnablePath) => {
       if (!isRecord(runnable)) return;
       if (isRecord(runnable.req)) validateRequirementReferences(runnable.req, scenario, `${runnablePath}.req`, diagnostics, templates);
@@ -198,8 +202,10 @@ function scanScenario(scenario) {
     for (const [key, child] of Object.entries(value)) {
       if (path === ' = path === '$' ? key : `${path}.${key}`;
       if (key === 'req') {
-        const result = validateRequirementNode(child, { templates, path: childPath });
-        diagnostics.push(...result.diagnostics);
+        if (includeStructure) {
+          const result = validateRequirementNode(child, { templates, path: childPath });
+          diagnostics.push(...result.diagnostics);
+        }
         validateRequirementReferences(child, scenario, childPath, diagnostics, templates);
         continue;
       }
@@ -258,8 +264,8 @@ export function createStudioDocument(scenario) {
       }),
       ...options
     }),
-    validateReferences: () => validationResult(scanScenario(data)),
-    validateAll: () => validationResult(scanScenario(data))
+    validateReferences: () => validationResult(scanScenario(data, false)),
+    validateAll: () => validationResult(scanScenario(data, true))
   });
 }
  && key === 'templates') continue;
