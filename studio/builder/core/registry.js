@@ -41,8 +41,8 @@ export const EFFECT_CAPABILITIES = Object.freeze({
   goto: Object.freeze([]),
   characters: Object.freeze([]),
   cms: Object.freeze([]),
-  notify: Object.freeze(['toast']),
-  vfx: Object.freeze(['media']),
+  notify: Object.freeze(['default', 'toast', 'modal']),
+  vfx: Object.freeze([]),
   manage_effect: Object.freeze([]),
   timer: Object.freeze(['router', 'cooldown'])
 });
