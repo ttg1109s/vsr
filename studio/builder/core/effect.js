@@ -116,8 +116,9 @@ function validatePayload(payload, path, add, options = {}) {
     return;
   }
   if (payload.type === 'skip_all') {
+    const allowed = options.wrapperContext ? new Set(['type', 'skip', 'req']) : new Set(['type']);
     for (const key of Object.keys(payload)) {
-      if (key !== 'type') add('EFF_SKIP_ALL_FIELD', `skip_all payload không dùng trường '${key}'.`, joinPath(path, key), 'warning');
+      if (!allowed.has(key)) add('EFF_SKIP_ALL_FIELD', `skip_all payload không dùng trường '${key}'.`, joinPath(path, key), 'warning');
     }
     return;
   }
@@ -129,8 +130,9 @@ function validatePayload(payload, path, add, options = {}) {
   if (payload.type === 'manage_effect') {
     if (!Object.hasOwn(payload, 'inline')) add('EFF_FIELD_REQUIRED', 'manage_effect yêu cầu inline configuration.', joinPath(path, 'inline'));
     else validateManageConfig(payload.inline, joinPath(path, 'inline'), add, options.visitRunnable);
+    const allowed = options.wrapperContext ? ['type', 'inline', 'skip', 'req'] : ['type', 'inline'];
     for (const key of Object.keys(payload)) {
-      if (!['type', 'inline'].includes(key)) add('EFF_UNKNOWN_FIELD', `Trường không được hỗ trợ cho manage_effect payload: ${key}.`, joinPath(path, key));
+      if (!allowed.includes(key)) add('EFF_UNKNOWN_FIELD', `Trường không được hỗ trợ cho manage_effect payload: ${key}.`, joinPath(path, key));
     }
     return;
   }
