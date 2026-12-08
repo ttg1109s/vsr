@@ -105,7 +105,7 @@ function validatePrimitive(value, expected, path, add) {
     array: Array.isArray,
     object: isRecord,
     'non-negative-safe-integer': v => Number.isSafeInteger(v) && v >= 0,
-    'number|string-resolver': v => typeof v === 'number' && Number.isFinite(v)
+    'number|string-resolver': v => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)))
   }[expected];
   if (valid && !valid(value)) add('EFF_FIELD_TYPE', `Trường phải có kiểu ${expected}.`, path);
 }
@@ -324,7 +324,7 @@ function validatePayload(payload, path, add, options = {}) {
         typeof payload.value !== 'string' && typeof payload.value !== 'number') {
       add('EFF_ITEM_STATS_ADD_VALUE', 'item.stats exec=add_stats nhận chuỗi current:max:label:color hoặc số.', joinPath(path, 'value'));
     }
-    if (['adjust', 'set'].includes(exec) && payload.value !== undefined) validatePrimitive(payload.value, 'number', joinPath(path, 'value'), add);
+    if (['adjust', 'set'].includes(exec) && payload.value !== undefined) validatePrimitive(payload.value, 'number|string-resolver', joinPath(path, 'value'), add);
     if (payload.field === 'max' && exec === 'full') {
       add('EFF_ITEM_STATS_COMBINATION', 'item.stats không hỗ trợ exec=full khi field=max.', joinPath(path, 'exec'));
     }
@@ -338,7 +338,7 @@ function validatePayload(payload, path, add, options = {}) {
         if (Object.hasOwn(payload, 'value')) add('EFF_CHARACTER_UNKNOWN_VALUE', 'field=unknown không sử dụng value.', joinPath(path, 'value'), 'warning');
       } else {
         if (payload.value === undefined) add('EFF_FIELD_REQUIRED', 'characters.edit_stats cần value khi field=current|max.', joinPath(path, 'value'));
-        if (payload.value !== undefined) validatePrimitive(payload.value, 'number', joinPath(path, 'value'), add);
+        if (payload.value !== undefined) validatePrimitive(payload.value, 'number|string-resolver', joinPath(path, 'value'), add);
         if (payload.mode !== undefined && !['set', 'adjust', 'full'].includes(payload.mode)) add('EFF_CHARACTER_STATS_MODE', 'mode phải là set|adjust|full.', joinPath(path, 'mode'));
         if (field === 'max' && payload.mode === 'full') add('EFF_CHARACTER_STATS_COMBINATION', 'field=max không hỗ trợ mode=full.', joinPath(path, 'mode'));
       }
@@ -346,7 +346,10 @@ function validatePayload(payload, path, add, options = {}) {
     if (payload.subtype === 'mng_items' && payload.value !== undefined && typeof payload.value !== 'string' && !isResolver(payload.value)) add('EFF_CHARACTER_ITEM_VALUE', 'mng_items value phải là Item ID string.', joinPath(path, 'value'));
     if (payload.subtype === 'mng_stats') {
       if (payload.exec === 'add' && !Object.hasOwn(payload, 'property')) add('EFF_FIELD_REQUIRED', 'mng_stats exec=add yêu cầu property.', joinPath(path, 'property'));
-      if (payload.value !== undefined && !isResolver(payload.value) && typeof payload.value !== 'string') add('EFF_CHARACTER_MNG_STATS_VALUE', 'mng_stats value phải là Stat ID hoặc chuỗi resolver.', joinPath(path, 'value'));
+      if (payload.value !== undefined && !isResolver(payload.value) &&
+          !(typeof payload.value === 'string' || (payload.exec === 'add' && typeof payload.value === 'number' && Number.isFinite(payload.value)))) {
+        add('EFF_CHARACTER_MNG_STATS_VALUE', 'mng_stats value phải là Stat ID hoặc, với exec=add, giá trị stat dạng số/chuỗi.', joinPath(path, 'value'));
+      }
     }
     if (payload.subtype === 'moving') {
       if (['add', 'remove', 'replace'].includes(payload.exec) && payload.property !== 'moveList') {
