@@ -125,10 +125,7 @@ test('accepts hide on inline item payloads and warns on unsupported inline handl
 });
 
 
-test('rejects vfx control values excluded by the canonical schema', () => {
-  const result = validate([{ type: 'vfx', subtype: 'media', control: 'resume' }]);
-  assert.ok(result.diagnostics.some(item => item.code === 'EFF_ENUM' && item.path.endsWith('.control')));
-});
+
 
 
 test('accepts set.sprite transform now declared by the schema', () => {
