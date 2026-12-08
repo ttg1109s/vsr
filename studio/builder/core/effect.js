@@ -232,6 +232,9 @@ function validatePayload(payload, path, add, options = {}) {
       add('EFF_FIELD_EMPTY', `${payload.type}${payload.subtype ? '.' + payload.subtype : ''}.${key} không được để trống.`, joinPath(path, key));
     }
   }
+  for (const [key, expected] of Object.entries(contract.types || {})) {
+    if (payload[key] !== undefined) validatePrimitive(payload[key], expected, joinPath(path, key), add);
+  }
   for (const [key, values] of Object.entries(contract.enums || {})) {
     if (payload[key] !== undefined && !values.includes(payload[key])) {
       add('EFF_ENUM', `${payload.type}.${key} không hợp lệ: ${String(payload[key])}.`, joinPath(path, key));
@@ -256,9 +259,9 @@ function validatePayload(payload, path, add, options = {}) {
   for (const key of ['duration', 'flicker', 'loopSecond', 'priority', 'durationMs']) {
     if (payload[key] !== undefined) validatePrimitive(payload[key], 'number', joinPath(path, key), add);
   }
-  if (payload.level !== undefined && !['info', 'success', 'warning', 'danger', 'special'].includes(payload.level)) add('EFF_NOTIFY_LEVEL', 'level không hợp lệ.', joinPath(path, 'level'));
-  if (payload.soundProfile !== undefined && !['default', 'soft', 'success', 'warning', 'critical', 'special'].includes(payload.soundProfile)) add('EFF_NOTIFY_SOUND', 'soundProfile không hợp lệ.', joinPath(path, 'soundProfile'));
+
   if (payload.priority !== undefined && (payload.priority < 0 || payload.priority > 10)) add('EFF_PRIORITY_RANGE', 'priority phải nằm trong khoảng 0..10.', joinPath(path, 'priority'));
+  if (payload.duration !== undefined && payload.duration < 0) add('EFF_DURATION_RANGE', 'duration phải không âm.', joinPath(path, 'duration'));
   if (payload.durationMs !== undefined && (payload.durationMs < 0 || payload.durationMs > 30000)) add('EFF_DURATION_RANGE', 'durationMs phải nằm trong khoảng 0..30000.', joinPath(path, 'durationMs'));
   if (payload.category !== undefined && (payload.category.length < 1 || payload.category.length > 80)) add('EFF_CATEGORY_LENGTH', 'category phải có độ dài 1..80 ký tự.', joinPath(path, 'category'));
   if (payload.index !== undefined && !isIndex(payload.index)) {
