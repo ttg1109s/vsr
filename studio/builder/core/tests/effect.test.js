@@ -129,3 +129,39 @@ test('rejects vfx control values excluded by the canonical schema', () => {
   const result = validate([{ type: 'vfx', subtype: 'media', control: 'resume' }]);
   assert.ok(result.diagnostics.some(item => item.code === 'EFF_ENUM' && item.path.endsWith('.control')));
 });
+
+
+test('accepts set.sprite transform now declared by the schema', () => {
+  const result = validate([{
+    type: 'set', subtype: 'sprite', target: 'hero',
+    property: 'transform', value: { scale: 1.25, rotate: 30 }
+  }]);
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+});
+
+test('supports characters.edit_stats field=unknown in wrapper and inline payloads', () => {
+  const wrapper = validate([{
+    type: 'characters', subtype: 'edit_stats', target: 'npc',
+    property: 'secret', field: 'unknown', mode: 'enable'
+  }]);
+  assert.equal(wrapper.valid, true, JSON.stringify(wrapper.diagnostics));
+
+  const inline = validate([{
+    type: 'effect',
+    inline: {
+      type: 'characters', subtype: 'edit_stats', target: 'npc',
+      property: 'secret', field: 'unknown', mode: 'disable'
+    }
+  }]);
+  assert.equal(inline.valid, true, JSON.stringify(inline.diagnostics));
+});
+
+test('rejects manage_effect chat hooks with empty block or choice IDs', () => {
+  for (const hook of [':choice', 'block:']) {
+    const result = validate([{
+      type: 'manage_effect',
+      inline: { space: 'chat', in: hook, subtype: 'locked', target: 'chat', index: [0] }
+    }]);
+    assert.ok(result.diagnostics.some(item => item.code === 'EFF_MANAGE_CHAT_HOOK'));
+  }
+});
