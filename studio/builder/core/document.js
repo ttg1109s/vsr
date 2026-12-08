@@ -127,7 +127,8 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
         action: () => has(scenario.actions, target),
         character: () => target === 'player' || has(scenario.characters, target),
         sprite: () => has(scenario.sprite, target),
-        automation: () => has(scenario.templates?.automation, target)
+        automation: () => has(scenario.templates?.automation, target),
+        action_count: () => has(scenario.actions, target)
       }[runnable.subtype];
       if (exists && !exists()) add('REF_EFFECT_TARGET_MISSING', `set.${runnable.subtype} target không tồn tại: '${target}'.`, `${path}.target`);
     }
@@ -156,6 +157,29 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
     if (runnable.table === 'routers' && !routers.has(runnable.id)) {
       add('REF_CMS_TARGET_MISSING', `CMS Router không tồn tại: '${runnable.id}'.`, `${path}.id`);
     }
+  }
+  if (type === 'timer' && staticTarget) {
+    const exists = runnable.subtype === 'router'
+      ? routers.has(target)
+      : runnable.subtype === 'cooldown' ? has(scenario.actions, target) : true;
+    if (!exists) add('REF_TIMER_TARGET_MISSING', `timer.${runnable.subtype} target không tồn tại: '${target}'.`, `${path}.target`);
+  }
+  if (type === 'cms' && runnable.table === 'characters' && runnable.column === 'relationship') {
+    const pairs = ['add', 'insert'].includes(runnable.method) ? [runnable.value]
+      : runnable.method === 'set' && Array.isArray(runnable.value) ? runnable.value : [];
+    pairs.forEach((pair, index) => {
+      const characterId = Array.isArray(pair) ? pair[1] : undefined;
+      if (typeof characterId === 'string' && !isDynamic(characterId) &&
+          characterId !== 'player' && !has(scenario.characters, characterId)) {
+        add('REF_CHARACTER_MISSING', `CMS relationship Character không tồn tại: '${characterId}'.`,
+          runnable.method === 'set' ? `${path}.value[${index}][1]` : `${path}.value[1]`);
+      }
+    });
+  }
+  if (type === 'cms' && runnable.table === 'characters' && runnable.column === 'met' &&
+      ['add', 'remove'].includes(runnable.method) && typeof runnable.value === 'string' &&
+      !isDynamic(runnable.value) && runnable.value !== 'player' && !has(scenario.characters, runnable.value)) {
+    add('REF_CHARACTER_MISSING', `CMS met Character không tồn tại: '${runnable.value}'.`, `${path}.value`);
   }
   if (type === 'cms' && runnable.table === 'routers' && runnable.column === 'actions') {
     const ids = runnable.method === 'set' && Array.isArray(runnable.value)
