@@ -22,7 +22,14 @@ function validateRequirementReferences(node, scenario, path, diagnostics, templa
   if (!isRecord(node)) return;
 
   if (typeof node.ref === 'string') {
-    if (stack.has(node.ref) || !has(templates, node.ref)) return;
+    if (!has(templates, node.ref)) {
+      add('REF_REQUIREMENT_TEMPLATE_MISSING', `Requirement template không tồn tại: '${node.ref}'.`, `${path}.ref`);
+      return;
+    }
+    if (stack.has(node.ref)) {
+      add('REF_REQUIREMENT_TEMPLATE_CYCLE', `Requirement template cycle tại '${node.ref}'.`, `${path}.ref`);
+      return;
+    }
     const next = new Set(stack);
     next.add(node.ref);
     validateRequirementReferences(templates[node.ref], scenario,
@@ -97,12 +104,15 @@ function validateRequirementReferences(node, scenario, path, diagnostics, templa
   }
 }
 
-function validateEffectReferences(runnable, scenario, path, diagnostics) {
+function validateEffectReferences(runnable, scenario, path, diagnostics, effectTemplates) {
   const add = (code, message, at) => diagnostics.push(
     diagnostic({ code, message, path: at, source: 'references' })
   );
   if (!isRecord(runnable)) return;
   const { type, target } = runnable;
+  if (type === 'effect' && typeof runnable.ref === 'string' && !has(effectTemplates, runnable.ref)) {
+    add('REF_EFFECT_TEMPLATE_MISSING', `Effect template không tồn tại: '${runnable.ref}'.`, `${path}.ref`);
+  }
   const staticTarget = typeof target === 'string' && !isDynamic(target);
   const routers = routerIds(scenario);
 
@@ -231,7 +241,7 @@ function scanScenario(scenario, includeStructure = true) {
       if (runnable.type === 'manage_effect' && runnable.inline?.subtype === 'add_effect') {
         inspect(runnable.inline.content, `${runnablePath}.inline.content`);
       }
-      validateEffectReferences(runnable, scenario, runnablePath, diagnostics);
+      validateEffectReferences(runnable, scenario, runnablePath, diagnostics, effectTemplates);
     };
     list.forEach((runnable, index) => inspect(runnable, `${listPath}[${index}]`));
   };
