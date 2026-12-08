@@ -22,13 +22,11 @@ function validateRequirementReferences(node, scenario, path, diagnostics, templa
   if (!isRecord(node)) return;
 
   if (typeof node.ref === 'string') {
-    if (stack.has(node.ref)) return;
+    if (stack.has(node.ref) || !has(templates, node.ref)) return;
     const next = new Set(stack);
     next.add(node.ref);
-    if (has(templates, node.ref)) {
-      validateRequirementReferences(templates[node.ref], scenario,
-        `templates.requirements.${node.ref}`, diagnostics, templates, next);
-    }
+    validateRequirementReferences(templates[node.ref], scenario,
+      `templates.requirements.${node.ref}`, diagnostics, templates, next);
     return;
   }
   if (Array.isArray(node.check)) {
@@ -59,7 +57,8 @@ function validateRequirementReferences(node, scenario, path, diagnostics, templa
       const ids = Array.isArray(node.value) ? node.value : [node.value];
       ids.forEach((id, index) => {
         if (typeof id === 'string' && !isDynamic(id) && !has(items, id)) {
-          add('REF_ITEM_MISSING', `Item không tồn tại: '${id}'.`, Array.isArray(node.value) ? `${path}.value[${index}]` : `${path}.value`);
+          const valuePath = Array.isArray(node.value) ? `${path}.value[${index}]` : `${path}.value`;
+          add('REF_ITEM_MISSING', `Item không tồn tại: '${id}'.`, valuePath);
         }
       });
     }
@@ -103,16 +102,18 @@ function validateEffectReferences(runnable, scenario, path, diagnostics) {
     diagnostic({ code, message, path: at, source: 'references' })
   );
   if (!isRecord(runnable)) return;
-  const type = runnable.type;
-  const target = runnable.target;
-  if (typeof target === 'string' && !isDynamic(target)) {
+  const { type, target } = runnable;
+  const staticTarget = typeof target === 'string' && !isDynamic(target);
+  const routers = routerIds(scenario);
+
+  if (staticTarget) {
     if (type === 'item' && !has(scenario.itemInfo, target)) add('REF_ITEM_MISSING', `Item không tồn tại: '${target}'.`, `${path}.target`);
     if (type === 'characters' && target !== 'player' && !has(scenario.characters, target)) add('REF_CHARACTER_MISSING', `Character không tồn tại: '${target}'.`, `${path}.target`);
     if (type === 'set') {
       const exists = {
         state: () => has(scenario.globalStates, target),
         scene: () => has(scenario.scenes, target),
-        router: () => routerIds(scenario).has(target),
+        router: () => routers.has(target),
         action: () => has(scenario.actions, target),
         character: () => target === 'player' || has(scenario.characters, target),
         sprite: () => has(scenario.sprite, target),
@@ -123,7 +124,7 @@ function validateEffectReferences(runnable, scenario, path, diagnostics) {
     if (type === 'goto') {
       const exists = {
         scene: () => has(scenario.scenes, target),
-        router: () => routerIds(scenario).has(target),
+        router: () => routers.has(target),
         chat: () => has(scenario.chat, target),
         end: () => has(scenario.endings, target),
         in_faker: () => target === 'player' || has(scenario.characters, target)
@@ -131,61 +132,108 @@ function validateEffectReferences(runnable, scenario, path, diagnostics) {
       if (exists && !exists()) add('REF_GOTO_TARGET_MISSING', `goto.${runnable.subtype} target không tồn tại: '${target}'.`, `${path}.target`);
     }
   }
+
   if (type === 'characters' && typeof runnable.source === 'string' &&
       !isDynamic(runnable.source) && runnable.source !== 'player' &&
       !has(scenario.characters, runnable.source)) {
     add('REF_CHARACTER_SOURCE_MISSING', `Source Character không tồn tại: '${runnable.source}'.`, `${path}.source`);
   }
+
   if (type === 'cms' && typeof runnable.id === 'string' && !isDynamic(runnable.id)) {
     if (runnable.table === 'characters' && runnable.id !== 'player' && !has(scenario.characters, runnable.id)) {
       add('REF_CMS_TARGET_MISSING', `CMS Character không tồn tại: '${runnable.id}'.`, `${path}.id`);
     }
-    if (runnable.table === 'routers' && !routerIds(scenario).has(runnable.id)) {
+    if (runnable.table === 'routers' && !routers.has(runnable.id)) {
       add('REF_CMS_TARGET_MISSING', `CMS Router không tồn tại: '${runnable.id}'.`, `${path}.id`);
+    }
+  }
+  if (type === 'cms' && runnable.table === 'routers' && runnable.column === 'actions') {
+    const ids = runnable.method === 'set' && Array.isArray(runnable.value)
+      ? runnable.value
+      : ['add', 'insert'].includes(runnable.method) ? [runnable.value] : [];
+    ids.forEach((id, index) => {
+      if (typeof id === 'string' && !isDynamic(id) && !has(scenario.actions, id)) {
+        add('REF_ACTION_MISSING', `CMS Router Action không tồn tại: '${id}'.`,
+          Array.isArray(runnable.value) ? `${path}.value[${index}]` : `${path}.value`);
+      }
+    });
+  }
+  if (type === 'manage_effect' && isRecord(runnable.inline)) {
+    const cfg = runnable.inline;
+    const exists = {
+      router: () => routers.has(cfg.target),
+      character: () => cfg.target === 'player' || has(scenario.characters, cfg.target),
+      action: () => has(scenario.actions, cfg.target),
+      chat: () => has(scenario.chat, cfg.target),
+      item: () => has(scenario.itemInfo, cfg.target),
+      character_move: () => cfg.target === 'player' || has(scenario.characters, cfg.target)
+    }[cfg.space];
+    if (exists && typeof cfg.target === 'string' && !isDynamic(cfg.target) && !exists()) {
+      add('REF_MANAGE_TARGET_MISSING', `manage_effect ${cfg.space} target không tồn tại: '${cfg.target}'.`, `${path}.inline.target`);
     }
   }
 }
 
 function scanScenario(scenario, includeStructure = true) {
   const diagnostics = [];
-  const templates = scenario.templates?.requirements || {};
+  const requirementTemplates = scenario.templates?.requirements || {};
   const effectTemplates = scenario.templates?.effects || {};
   const add = (code, message, path, severity = 'error') => diagnostics.push(
     diagnostic({ code, message, path, severity, source: 'references' })
   );
 
-  for (const [id, template] of Object.entries(templates)) {
+  for (const [id, template] of Object.entries(requirementTemplates)) {
     if (includeStructure) {
-      const result = validateRequirementNode(template, { templates, path: `templates.requirements.${id}` });
+      const result = validateRequirementNode(template, {
+        templates: requirementTemplates,
+        path: `templates.requirements.${id}`
+      });
       diagnostics.push(...result.diagnostics);
     }
-    validateRequirementReferences(template, scenario, `templates.requirements.${id}`, diagnostics, templates);
+    validateRequirementReferences(template, scenario,
+      `templates.requirements.${id}`, diagnostics, requirementTemplates);
   }
 
-  const validateEffects = (list, path) => {
+  const validateEffects = (list, listPath) => {
     if (includeStructure) {
       const result = validateRunnableList(list, {
-        path,
+        path: listPath,
         templates: effectTemplates,
         validateRequirement: (req, reqOptions) => validateRequirementNode(req, {
-          templates,
+          templates: requirementTemplates,
           ...reqOptions
         })
       });
       diagnostics.push(...result.diagnostics);
     }
     if (!Array.isArray(list)) return;
+
     const inspect = (runnable, runnablePath) => {
       if (!isRecord(runnable)) return;
-      if (isRecord(runnable.req)) validateRequirementReferences(runnable.req, scenario, `${runnablePath}.req`, diagnostics, templates);
-      if (runnable.type === 'effect') {
-        if (Array.isArray(runnable.inline)) runnable.inline.forEach((child, index) => inspect(child, `${runnablePath}.inline[${index}]`));
-        else if (isRecord(runnable.inline)) inspect(runnable.inline, `${runnablePath}.inline`);
+      if (Object.hasOwn(runnable, 'req')) {
+        if (includeStructure) {
+          const result = validateRequirementNode(runnable.req, {
+            templates: requirementTemplates,
+            path: `${runnablePath}.req`
+          });
+          diagnostics.push(...result.diagnostics);
+        }
+        validateRequirementReferences(runnable.req, scenario,
+          `${runnablePath}.req`, diagnostics, requirementTemplates);
       }
-      if (runnable.type === 'manage_effect' && runnable.inline?.subtype === 'add_effect') inspect(runnable.inline.content, `${runnablePath}.inline.content`);
+      if (runnable.type === 'effect') {
+        if (Array.isArray(runnable.inline)) {
+          runnable.inline.forEach((child, index) => inspect(child, `${runnablePath}.inline[${index}]`));
+        } else if (isRecord(runnable.inline)) {
+          inspect(runnable.inline, `${runnablePath}.inline`);
+        }
+      }
+      if (runnable.type === 'manage_effect' && runnable.inline?.subtype === 'add_effect') {
+        inspect(runnable.inline.content, `${runnablePath}.inline.content`);
+      }
       validateEffectReferences(runnable, scenario, runnablePath, diagnostics);
     };
-    list.forEach((runnable, index) => inspect(runnable, `${path}[${index}]`));
+    list.forEach((runnable, index) => inspect(runnable, `${listPath}[${index}]`));
   };
 
   for (const [id, template] of Object.entries(effectTemplates)) {
@@ -207,10 +255,14 @@ function scanScenario(scenario, includeStructure = true) {
       const childPath = path === '$' ? key : `${path}.${key}`;
       if (key === 'req') {
         if (includeStructure) {
-          const result = validateRequirementNode(child, { templates, path: childPath });
+          const result = validateRequirementNode(child, {
+            templates: requirementTemplates,
+            path: childPath
+          });
           diagnostics.push(...result.diagnostics);
         }
-        validateRequirementReferences(child, scenario, childPath, diagnostics, templates);
+        validateRequirementReferences(child, scenario, childPath,
+          diagnostics, requirementTemplates);
         continue;
       }
       walk(child, childPath);
@@ -222,16 +274,21 @@ function scanScenario(scenario, includeStructure = true) {
   const sprites = scenario.sprite || {};
   for (const [sceneId, scene] of Object.entries(scenario.scenes || {})) {
     const parentId = scene?.meta?.parentScene;
-    if (parentId && !has(scenario.scenes, parentId)) add('REF_SCENE_PARENT_MISSING', `Parent Scene không tồn tại: '${parentId}'.`, `scenes.${sceneId}.meta.parentScene`);
+    if (parentId && !has(scenario.scenes, parentId)) {
+      add('REF_SCENE_PARENT_MISSING', `Parent Scene không tồn tại: '${parentId}'.`,
+        `scenes.${sceneId}.meta.parentScene`);
+    }
     for (const [routerId, router] of Object.entries(scene?.routers || {})) {
       for (const [index, actionId] of (router?.actions || []).entries()) {
         if (typeof actionId === 'string' && !has(actions, actionId)) {
-          add('REF_ACTION_MISSING', `Router tham chiếu Action không tồn tại '${actionId}'.`, `scenes.${sceneId}.routers.${routerId}.actions[${index}]`);
+          add('REF_ACTION_MISSING', `Router tham chiếu Action không tồn tại '${actionId}'.`,
+            `scenes.${sceneId}.routers.${routerId}.actions[${index}]`);
         }
       }
       for (const [index, spriteId] of (router?.sprites || []).entries()) {
         if (typeof spriteId === 'string' && !has(sprites, spriteId)) {
-          add('REF_SPRITE_MISSING', `Router tham chiếu Sprite không tồn tại '${spriteId}'.`, `scenes.${sceneId}.routers.${routerId}.sprites[${index}]`);
+          add('REF_SPRITE_MISSING', `Router tham chiếu Sprite không tồn tại '${spriteId}'.`,
+            `scenes.${sceneId}.routers.${routerId}.sprites[${index}]`);
         }
       }
     }
@@ -241,75 +298,8 @@ function scanScenario(scenario, includeStructure = true) {
 
 /**
  * Scenario facade. The caller's input is copied and never mutated.
- * Validation is static: this module does not execute engine effects or
- * evaluate Requirements against live runtime state.
- */
-export function createStudioDocument(scenario) {
-  if (!isRecord(scenario)) throw new TypeError('Scenario root must be an object.');
-  const data = cloneJson(scenario);
-
-  return Object.freeze({
-    toJSON: () => cloneJson(data),
-    get: path => {
-      if (path === '' || path === '$') return cloneJson(data);
-      const value = path.replace(/^\$\.?/, '').split('.').filter(Boolean)
-        .reduce((current, key) => current?.[key], data);
-      return value === undefined ? undefined : cloneJson(value);
-    },
-    validateRequirement: (node, options = {}) => validateRequirementNode(node, {
-      templates: data.templates?.requirements || {},
-      ...options
-    }),
-    validateEffects: (list, options = {}) => validateRunnableList(list, {
-      templates: data.templates?.effects || {},
-      validateRequirement: (node, reqOptions) => validateRequirementNode(node, {
-        templates: data.templates?.requirements || {},
-        ...reqOptions
-      }),
-      ...options
-    }),
-    validateReferences: () => validationResult(scanScenario(data, false)),
-    validateAll: () => validationResult(scanScenario(data, true))
-  });
-}
- && key === 'templates') continue;
-      const childPath = path === '$' ? key : `${path}.${key}`;
-      if (key === 'req' && isRecord(child)) {
-        const result = validateRequirementNode(child, { templates, path: childPath });
-        diagnostics.push(...result.diagnostics);
-        validateRequirementReferences(child, scenario, childPath, diagnostics, templates);
-        continue;
-      }
-      walk(child, childPath);
-    }
-  };
-  walk(scenario);
-
-  const actions = scenario.actions || {};
-  const sprites = scenario.sprite || {};
-  for (const [sceneId, scene] of Object.entries(scenario.scenes || {})) {
-    const parentId = scene?.meta?.parentScene;
-    if (parentId && !has(scenario.scenes, parentId)) add('REF_SCENE_PARENT_MISSING', `Parent Scene không tồn tại: '${parentId}'.`, `scenes.${sceneId}.meta.parentScene`);
-    for (const [routerId, router] of Object.entries(scene?.routers || {})) {
-      for (const [index, actionId] of (router?.actions || []).entries()) {
-        if (typeof actionId === 'string' && !has(actions, actionId)) {
-          add('REF_ACTION_MISSING', `Router tham chiếu Action không tồn tại '${actionId}'.`, `scenes.${sceneId}.routers.${routerId}.actions[${index}]`);
-        }
-      }
-      for (const [index, spriteId] of (router?.sprites || []).entries()) {
-        if (typeof spriteId === 'string' && !has(sprites, spriteId)) {
-          add('REF_SPRITE_MISSING', `Router tham chiếu Sprite không tồn tại '${spriteId}'.`, `scenes.${sceneId}.routers.${routerId}.sprites[${index}]`);
-        }
-      }
-    }
-  }
-  return diagnostics;
-}
-
-/**
- * Scenario facade. The caller's input is copied and never mutated.
- * Validation is static: this module does not execute engine effects or
- * evaluate Requirements against live runtime state.
+ * Validation is static: this module does not execute effects or evaluate
+ * Requirements against live runtime state.
  */
 export function createStudioDocument(scenario) {
   if (!isRecord(scenario)) throw new TypeError('Scenario root must be an object.');
