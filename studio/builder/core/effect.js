@@ -153,7 +153,7 @@ function validatePayload(payload, path, add, options = {}) {
   const allowed = new Set([
     'type',
     ...(payload.type === 'cms' ? ['table'] : ['subtype']),
-    'skip', 'req', 'hide',
+    ...(options.wrapperContext ? ['skip', 'req', 'hide'] : []),
     ...contract.required, ...contract.optional
   ]);
   // Some engine handlers accept a common context key even when it is not a
@@ -269,9 +269,8 @@ function validatePayload(payload, path, add, options = {}) {
 
   if (payload.type === 'cms') {
     if (payload.id !== undefined && typeof payload.id !== 'string') add('EFF_FIELD_TYPE', 'cms.id phải là string.', joinPath(path, 'id'));
-    if (payload.table === 'characters' && payload.column === 'relationship' &&
-        ['add', 'insert', 'set'].includes(payload.method) && payload.value === undefined) {
-      add('EFF_FIELD_REQUIRED', 'CMS characters.relationship yêu cầu value cho method này.', joinPath(path, 'value'));
+    if (payload.method !== 'empty' && payload.value === undefined) {
+      add('EFF_FIELD_REQUIRED', 'CMS method khác empty yêu cầu value.', joinPath(path, 'value'));
     }
     if (payload.method === 'empty' && Object.hasOwn(payload, 'value')) {
       add('EFF_CMS_EMPTY_VALUE', 'method=empty không cần value.', joinPath(path, 'value'), 'warning');
@@ -309,7 +308,8 @@ export function validateRunnableList(list, options = {}) {
     items.forEach((item, index) => visitRunnable(item, joinPath(listPath, index), templateStack));
   };
 
-  const visitPayloadWithContext = (payload, payloadPath) => validatePayload(payload, payloadPath, add, {
+  const visitPayloadWithContext = (payload, payloadPath, wrapperContext = false) => validatePayload(payload, payloadPath, add, {
+    wrapperContext,
     visitRunnable: (runnable, runnablePath, stack) => visitRunnable(runnable, runnablePath, stack)
   });
 
@@ -367,7 +367,7 @@ export function validateRunnableList(list, options = {}) {
       return;
     }
 
-    visitPayloadWithContext(runnable, runnablePath);
+    visitPayloadWithContext(runnable, runnablePath, true);
   };
 
   visitList(list, path);
