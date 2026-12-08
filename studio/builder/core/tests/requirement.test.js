@@ -111,3 +111,10 @@ test('restricts numeric and property-specific requirement operators', () => {
   ]));
   assert.ok(impactGreater.diagnostics.some(item => item.code === 'REQ_IMPACT_OPERATOR'));
 });
+
+test('rejects membership operators for sprite position', () => {
+  const result = validateRequirementNode(createRequirementGroup('AND', [
+    createRequirementCheck('sprite', { subtype: 'sprite', target: 'hero', property: 'position', field: 'x', op: 'has', value: 1 })
+  ]));
+  assert.ok(result.diagnostics.some(item => item.code === 'REQ_SPRITE_NUMERIC_OPERATOR'));
+});
