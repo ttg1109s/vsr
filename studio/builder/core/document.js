@@ -9,6 +9,20 @@ const RESOLVER = /^\$[A-Za-z_][A-Za-z0-9_]*\(/;
 const isDynamic = value => typeof value === 'string' && RESOLVER.test(value);
 const has = (object, key) => Object.hasOwn(object || {}, key);
 
+function parseJsonPath(path) {
+  const source = String(path).replace(/^\\$\\.?/, '');
+  if (!source) return [];
+  const tokens = [];
+  const pattern = /(?:^|\\.)([^.[\\]]+)|\\[(\\d+)\\]|\\[("(?:\\\\.|[^"])*")\\]/g;
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    if (match[1] !== undefined) tokens.push(match[1]);
+    else if (match[2] !== undefined) tokens.push(Number(match[2]));
+    else tokens.push(JSON.parse(match[3]));
+  }
+  return tokens;
+}
+
 function routerIds(scenario) {
   return new Set(Object.values(scenario.scenes || {}).flatMap(scene =>
     Object.keys(scene?.routers || {})
