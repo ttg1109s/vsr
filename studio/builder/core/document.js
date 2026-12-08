@@ -99,8 +99,7 @@ function validateRequirementReferences(node, scenario, path, diagnostics, templa
       characters: () => characterExists(target),
       chat: () => has(chats, target),
       chat_choice: () => Object.values(chats).some(chat => has(chat?.choice, target)),
-      automation: () => has(scenario.templates?.automation, target),
-      sprite: () => has(scenario.sprite, target)
+      automation: () => has(scenario.templates?.automation, target)
     }[node.subtype];
     if (exists && !exists()) add('REF_SET_TARGET_MISSING', `set.${node.subtype} target không tồn tại: '${target}'.`, `${path}.target`);
   }
