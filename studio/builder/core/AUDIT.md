@@ -58,7 +58,7 @@ This is a first-pass audit, not a declaration of complete coverage. Findings bel
 - `stats` runtime requires `field=current|max` in `checkSingle`, although the strategy itself has a fallback. Builder correctly treats it as required for runtime validity.
 - `action_count` resolves the expected value and then requires a non-negative safe integer.
 - `impact` reads the most recent recorded Sprite impact; it is temporal runtime state, not a static property of the Sprite.
-- Direct runtime `LogicSystem.checkSingle` tests now cover item.hand membership and ordered equality, Sprite position x/y/z/r/s, impact string/boolean typing, action_count safe integers, and native global-state comparisons.
+- Direct runtime `LogicSystem.checkSingle` tests now cover item.hand membership and ordered equality, inventory/usage, character/item stats, Sprite state/layer/position x/y/z/r/s, impact string/boolean typing, action_count safe integers, native global-state comparisons, and set-property retrieval.
 - `set.sprite` is intentionally not exposed by Builder Requirement contracts until the runtime retriever exists.
 
 ## Effect runtime behavior notes
