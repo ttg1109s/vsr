@@ -106,3 +106,20 @@ test('accepts schema-common hide field and warns when handler ignores it', () =>
   const invalidType = validate([{ type: 'skip_all', hide: 'yes' }]);
   assert.ok(invalidType.diagnostics.some(item => item.code === 'EFF_HIDE_TYPE'));
 });
+
+
+test('accepts hide on inline item payloads and warns on unsupported inline handlers', () => {
+  const itemInline = validate([{
+    type: 'effect',
+    inline: { type: 'item', subtype: 'add', target: 'potion', hide: true }
+  }]);
+  assert.equal(itemInline.valid, true);
+  assert.equal(itemInline.diagnostics.some(item => item.code === 'EFF_HIDE_UNUSED'), false);
+
+  const nonItemInline = validate([{
+    type: 'effect',
+    inline: { type: 'notify', text: 'hello', hide: true }
+  }]);
+  assert.equal(nonItemInline.valid, true);
+  assert.ok(nonItemInline.diagnostics.some(item => item.code === 'EFF_HIDE_UNUSED' && item.severity === 'warning'));
+});
