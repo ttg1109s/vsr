@@ -165,3 +165,18 @@ test('rejects manage_effect chat hooks with empty block or choice IDs', () => {
     assert.ok(result.diagnostics.some(item => item.code === 'EFF_MANAGE_CHAT_HOOK'));
   }
 });
+
+
+test('validates common hide field on inline control payloads', () => {
+  const manage = validate([{
+    type: 'effect',
+    inline: { type: 'manage_effect', hide: true, inline: { space: 'router', in: 'enter', subtype: 'locked', target: 'r', index: [0] } }
+  }]);
+  assert.equal(manage.valid, true);
+  assert.ok(manage.diagnostics.some(item => item.code === 'EFF_HIDE_UNUSED' && item.path.endsWith('.hide')));
+
+  const skipAllInvalid = validate([{
+    type: 'effect', inline: { type: 'skip_all', hide: 'yes' }
+  }]);
+  assert.ok(skipAllInvalid.diagnostics.some(item => item.code === 'EFF_HIDE_TYPE'));
+});
