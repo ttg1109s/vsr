@@ -177,7 +177,6 @@ export function validateRequirementNode(node, options = {}) {
         if (!['state', 'layer', 'position'].includes(check.property)) add('REQ_SPRITE_PROPERTY', 'sprite.property chỉ nhận state, layer hoặc position theo CheckTypeHandler.', joinPath(checkPath, 'property'));
         if (check.property === 'position') {
           if (!['x', 'y', 'z', 'r', 's'].includes(check.field)) add('REQ_SPRITE_FIELD', 'sprite.position yêu cầu field=x|y|z|r|s.', joinPath(checkPath, 'field'));
-          if (['r', 's'].includes(check.field)) add('REQ_SCHEMA_RUNTIME_DRIFT', 'Engine runtime hỗ trợ field r/s nhưng schema hiện tại loại hai giá trị này do enum field giao nhau ở allOf.', joinPath(checkPath, 'field'));
           checkValueType(check.value, 'number', joinPath(checkPath, 'value'), add);
         } else if (check.property === 'state') {
           if (Object.hasOwn(check, 'field')) add('REQ_SPRITE_FIELD_UNUSED', 'sprite.state không được có field.', joinPath(checkPath, 'field'));
