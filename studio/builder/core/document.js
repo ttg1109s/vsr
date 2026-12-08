@@ -182,8 +182,7 @@ function scanScenario(scenario) {
   };
 
   for (const [id, template] of Object.entries(effectTemplates)) {
-    if (Array.isArray(template)) validateEffects(template, `templates.effects.${id}`);
-    else validateEffects([{ type: 'effect', inline: template }], `templates.effects.${id}`);
+    validateEffects(template, `templates.effects.${id}`);
   }
 
   const walk = (value, path = '$') => {
