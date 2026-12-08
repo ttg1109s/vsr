@@ -144,6 +144,11 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
     }
   }
 
+  if (type === 'characters' && runnable.subtype === 'mng_items' &&
+      typeof runnable.value === 'string' && !isDynamic(runnable.value) &&
+      !has(scenario.itemInfo, runnable.value)) {
+    add('REF_ITEM_MISSING', `Item không tồn tại: '${runnable.value}'.`, `${path}.value`);
+  }
   if (type === 'characters' && typeof runnable.source === 'string' &&
       !isDynamic(runnable.source) && runnable.source !== 'player' &&
       !has(scenario.characters, runnable.source)) {
@@ -176,10 +181,13 @@ function validateEffectReferences(runnable, scenario, path, diagnostics, effectT
       }
     });
   }
-  if (type === 'cms' && runnable.table === 'characters' && runnable.column === 'met' &&
-      ['add', 'remove'].includes(runnable.method) && typeof runnable.value === 'string' &&
-      !isDynamic(runnable.value) && runnable.value !== 'player' && !has(scenario.characters, runnable.value)) {
-    add('REF_CHARACTER_MISSING', `CMS met Character không tồn tại: '${runnable.value}'.`, `${path}.value`);
+  if (type === 'cms' && runnable.table === 'characters' && runnable.column === 'met') {
+    const metId = typeof runnable.value === 'string' ? runnable.value.split(':')[0] : runnable.value?.id;
+    if (['add', 'remove', 'set', 'insert'].includes(runnable.method) &&
+        typeof metId === 'string' && !isDynamic(metId) &&
+        metId !== 'player' && !has(scenario.characters, metId)) {
+      add('REF_CHARACTER_MISSING', `CMS met Character không tồn tại: '${metId}'.`, `${path}.value`);
+    }
   }
   if (type === 'cms' && runnable.table === 'routers' && runnable.column === 'actions') {
     const ids = runnable.method === 'set' && Array.isArray(runnable.value)
