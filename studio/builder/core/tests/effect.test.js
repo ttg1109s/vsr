@@ -213,3 +213,18 @@ test('keeps vfx resume valid for wrappers but invalid for inline effect_details'
   }]);
   assert.ok(inline.diagnostics.some(item => item.code === 'EFF_VFX_INLINE_CONTROL'));
 });
+
+
+test('validates CMS met count using the runtime parser semantics', () => {
+  const invalid = validate([{
+    type: 'cms', table: 'characters', id: 'player',
+    column: 'met', method: 'set', value: { id: 'npc', count: true }
+  }]);
+  assert.ok(invalid.diagnostics.some(item => item.code === 'EFF_CMS_VALUE'));
+
+  const valid = validate([{
+    type: 'cms', table: 'characters', id: 'player',
+    column: 'met', method: 'set', value: { id: 'npc', count: '2' }
+  }]);
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+});
