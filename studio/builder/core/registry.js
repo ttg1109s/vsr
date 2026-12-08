@@ -40,7 +40,7 @@ export const EFFECT_CAPABILITIES = Object.freeze({
   cms: Object.freeze(['characters', 'routers']),
   notify: Object.freeze(['default', 'toast', 'modal']),
   // The engine delegates subtype support to presentation.vfx.exec.
-  vfx: Object.freeze([]),
+  vfx: Object.freeze(['*']),
   manage_effect: Object.freeze(['locked', 'unlocked', 'add_effect', 'remove_effect']),
   timer: Object.freeze(['router', 'cooldown'])
 });
