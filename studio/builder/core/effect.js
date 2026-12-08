@@ -593,8 +593,8 @@ export function validateRunnableList(list, options = {}) {
     if (runnable.hide !== undefined && typeof runnable.hide !== 'boolean') {
       add('EFF_HIDE_TYPE', 'hide phải là boolean.', joinPath(runnablePath, 'hide'));
     }
-    if (runnable.hide === true && !(runnable.type === 'item' && runnable.subtype === 'add')) {
-      add('EFF_HIDE_UNUSED', 'hide chỉ có tác dụng với item.add; handler này không đọc trường hide.', joinPath(runnablePath, 'hide'), 'warning');
+    if (runnable.hide === true && runnable.type !== 'item') {
+      add('EFF_HIDE_UNUSED', 'hide chỉ có tác dụng với các Effect thuộc type=item; handler này không đọc trường hide.', joinPath(runnablePath, 'hide'), 'warning');
     }
     if (Object.hasOwn(runnable, 'req')) validateReq(runnable.req, joinPath(runnablePath, 'req'));
 
