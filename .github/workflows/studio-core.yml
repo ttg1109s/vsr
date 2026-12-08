@@ -1,0 +1,27 @@
+name: Studio Builder Core
+
+on:
+  push:
+    branches:
+      - main
+      - studio/builder-core
+    paths:
+      - 'studio/**'
+      - '.github/workflows/studio-core.yml'
+  pull_request:
+    paths:
+      - 'studio/**'
+      - '.github/workflows/studio-core.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run builder core tests
+        run: npm test --prefix studio
