@@ -158,3 +158,12 @@ export const EFFECT_RUNTIME_NOTES = Object.freeze({
     '*': 'Subtype được chuyển tiếp tới presentation.vfx.exec; tập subtype do presentation adapter quyết định.'
   }
 });
+
+/** Resolve the concrete contract selected by a wrapper's dispatch keys. */
+export function getEffectContract(type, subtype) {
+  const family = EFFECT_CONTRACTS[type];
+  if (!family) return null;
+  if (type === 'cms') return family[subtype] || null; // subtype argument is the CMS table
+  if (type === 'vfx') return family['*'];
+  return family[subtype] || null;
+}
