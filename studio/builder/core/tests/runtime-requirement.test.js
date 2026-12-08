@@ -7,6 +7,8 @@ function runtime({ src = {}, inventory = [], hand = [], runtimeObjects = {}, val
     get(path, params = {}) {
       if (path === 'globalState.value') return values[params.id];
       if (path === 'item.current') return values[`item:${params.id}:current`];
+      if (path === 'itemInfo.[id].stats.[statId].current') return runtimeObjects.itemStats?.[params.id]?.[params.statId]?.current;
+      if (path === 'itemInfo.[id].stats.[statId].max') return runtimeObjects.itemStats?.[params.id]?.[params.statId]?.max;
       if (path === 'char.current') return values[`char:${params.charId}:${params.statId}`];
       if (path === 'char.max') return values[`charMax:${params.charId}:${params.statId}`];
       return undefined;
