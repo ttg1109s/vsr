@@ -5,7 +5,6 @@ import {
   EFFECT_PAYLOAD_TYPES
 } from './registry.js';
 import {
-  EFFECT_CONTRACTS,
   EFFECT_WRAPPER_FIELDS,
   getEffectContract,
   MANAGE_EFFECT_CONTRACT
@@ -43,6 +42,7 @@ export function createRunnableList(items = []) {
  */
 export function createEffectPayload(type, subtype, fields = {}) {
   if (type === 'skip_all') return { type, ...fields };
+  if (type === 'notify' && subtype === undefined) subtype = 'toast';
   if (type === 'manage_effect') {
     return { type, inline: { space: 'router', in: 'enter', subtype: 'locked', target: '', index: [0] }, ...fields };
   }
@@ -200,6 +200,7 @@ function validatePayload(payload, path, add, options = {}) {
   const byType = EFFECT_CONTRACTS[payload.type];
   let contract;
   if (payload.type === 'cms') contract = byType?.[payload.table];
+  else if (payload.type === 'notify') contract = byType?.[payload.subtype || 'toast'];
   else if (payload.type === 'vfx') contract = byType?.['*'];
   else contract = byType?.[payload.subtype];
 
