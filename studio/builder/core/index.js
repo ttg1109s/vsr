@@ -54,3 +54,8 @@ export {
   EFFECT_RUNTIME_NOTES,
   getEffectContract
 } from './effect-contracts.js';
+
+export {
+  REQUIREMENT_CONTRACTS,
+  getRequirementContract
+} from './requirement-contracts.js';
