@@ -81,3 +81,15 @@ test('restricts item.hand to runtime-meaningful operations', () => {
   ]));
   assert.ok(invalidNumeric.diagnostics.some(item => item.code === 'REQ_ITEM_OPERATOR'));
 });
+
+
+test('accepts sprite position fields r and s after schema alignment', () => {
+  for (const field of ['r', 's']) {
+    const result = validateRequirementNode(createRequirementGroup('AND', [
+      createRequirementCheck('sprite', {
+        subtype: 'sprite', target: 'hero', property: 'position', field, op: '==', value: 1
+      })
+    ]));
+    assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+  }
+});
