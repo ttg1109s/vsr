@@ -137,9 +137,11 @@ function validateEffectReferences(runnable, scenario, path, diagnostics) {
     add('REF_CHARACTER_SOURCE_MISSING', `Source Character không tồn tại: '${runnable.source}'.`, `${path}.source`);
   }
   if (type === 'cms' && typeof runnable.id === 'string' && !isDynamic(runnable.id)) {
-    const collection = runnable.table === 'characters' ? scenario.characters : scenario.scenes;
-    if (runnable.table === 'characters' && runnable.id !== 'player' && !has(collection, runnable.id)) {
+    if (runnable.table === 'characters' && runnable.id !== 'player' && !has(scenario.characters, runnable.id)) {
       add('REF_CMS_TARGET_MISSING', `CMS Character không tồn tại: '${runnable.id}'.`, `${path}.id`);
+    }
+    if (runnable.table === 'routers' && !routerIds(scenario).has(runnable.id)) {
+      add('REF_CMS_TARGET_MISSING', `CMS Router không tồn tại: '${runnable.id}'.`, `${path}.id`);
     }
   }
 }
