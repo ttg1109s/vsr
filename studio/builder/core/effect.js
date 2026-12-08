@@ -271,8 +271,11 @@ function validateManageConfig(config, path, add, visitRunnable, templateStack = 
       add('EFF_MOVE_ENTRY_ID', 'space=character_move yêu cầu moveEntryId theo pattern [A-Za-z0-9.-]+.', joinPath(path, 'moveEntryId'));
     }
   }
-  if (config.space === 'chat' && typeof config.in === 'string' && !config.in.includes(':')) {
-    add('EFF_MANAGE_CHAT_HOOK', 'space=chat yêu cầu in có dạng blockId:choiceId.', joinPath(path, 'in'));
+  if (config.space === 'chat' && typeof config.in === 'string') {
+    const separator = config.in.indexOf(':');
+    if (separator <= 0 || separator === config.in.length - 1) {
+      add('EFF_MANAGE_CHAT_HOOK', 'space=chat yêu cầu in có dạng blockId:choiceId và cả hai ID không được rỗng.', joinPath(path, 'in'));
+    }
   }
 }
 
