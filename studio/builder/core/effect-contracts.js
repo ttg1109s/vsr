@@ -112,7 +112,7 @@ export const EFFECT_WRAPPER_FIELDS = Object.freeze({
   item: Object.freeze(['type', 'subtype', 'target', 'property', 'value', 'exec', 'field', 'notify', 'hide', 'skip', 'req']),
   set: Object.freeze(['type', 'subtype', 'target', 'property', 'value', 'dataType', 'operation', 'phase', 'motion', 'duration', 'easing', 'falling', 'impact', 'impact_physic', 'skip', 'req']),
   goto: Object.freeze(['type', 'subtype', 'target', 'skip', 'req']),
-  characters: Object.freeze(['type', 'subtype', 'target', 'source', 'property', 'value', 'mode', 'field', 'exec', 'index', 'skip', 'req']),
+  characters: Object.freeze(['type', 'subtype', 'target', 'source', 'property', 'value', 'mode', 'field', 'exec', 'index', 'notify', 'skip', 'req']),
   cms: Object.freeze(['type', 'table', 'id', 'column', 'method', 'value', 'index', 'skip', 'req']),
   notify: Object.freeze(['type', 'subtype', 'text', 'title', 'level', 'category', 'dedupeKey', 'priority', 'durationMs', 'soundProfile', 'skip', 'req']),
   vfx: Object.freeze(['type', 'subtype', 'target', 'value', 'duration', 'property', 'id', 'format', 'flicker', 'loop', 'loopSecond', 'control', 'repeat', 'skip', 'req']),
