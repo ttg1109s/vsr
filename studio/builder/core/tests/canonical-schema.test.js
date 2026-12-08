@@ -128,3 +128,19 @@ test('canonical schema validates nested set.sprite falling configuration', () =>
   }));
   assert.deepEqual(valid, []);
 });
+
+
+test('canonical schema accepts nested sprite position values in inline effect_details', () => {
+  const scenario = minimalScenario();
+  scenario.scenes.start.routers.main.loop = {
+    enter: [{
+      type: 'effect',
+      inline: {
+        type: 'set', subtype: 'sprite', target: '$hero()',
+        property: 'position', value: [[1, 2, 3], []],
+        falling: { world: { gravity: [0, -9.81, 0] } }
+      }
+    }]
+  };
+  assert.deepEqual(validateScenario(scenario), []);
+});
