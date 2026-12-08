@@ -98,3 +98,33 @@ test('canonical schema enforces manage_effect conditional branches', () => {
     );
   }
 });
+
+
+test('canonical schema validates nested set.sprite falling configuration', () => {
+  const withFalling = falling => {
+    const scenario = minimalScenario();
+    scenario.scenes.start.routers.main.loop = {
+      enter: [{
+        type: 'set', subtype: 'sprite', target: '$hero()',
+        property: 'position', value: [[0, 0, 0], []], falling
+      }]
+    };
+    return scenario;
+  };
+
+  const invalid = validateScenario(withFalling({
+    environment: [{ shape: 'sphere', radius: -1, normal: [0, 1] }],
+    world: { dimension: '4D', gravity: [0, -9.81], velocityIterations: 0 }
+  }));
+  assert.ok(invalid.some(error => error.includes('radius')));
+  assert.ok(invalid.some(error => error.includes('normal')));
+  assert.ok(invalid.some(error => error.includes('dimension')));
+  assert.ok(invalid.some(error => error.includes('gravity')));
+  assert.ok(invalid.some(error => error.includes('velocityIterations')));
+
+  const valid = validateScenario(withFalling({
+    environment: [{ shape: 'plane', normal: [0, 1, 0], offset: 0, enabled: true }],
+    world: { dimension: '3D', plane: 'XZ', gravity: [0, -9.81, 0], velocityIterations: 8, positionIterations: 3 }
+  }));
+  assert.deepEqual(valid, []);
+});
